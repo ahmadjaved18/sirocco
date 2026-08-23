@@ -1,0 +1,20 @@
+# --- Phase 0: data ingestion + smoke test ---
+requests>=2.31
+python-dotenv>=1.0
+
+# --- Phase 1: backfill + feature engineering + storage ---
+# NOTE: pandas is pinned to 2.2.3 on purpose — this machine's Windows Smart App
+# Control blocks the newest pandas 3.x binaries by reputation. 2.2.3 is trusted.
+pandas==2.2.3
+psycopg2-binary>=2.9
+sqlalchemy>=2.0
+
+# --- Phase 2: training pipeline ---
+scikit-learn>=1.5
+joblib>=1.3
+
+# --- Later phases (install when we reach them) ---
+# supabase               # Phase 3+ — database client / Storage uploads
+# xgboost                # Phase 6 — gradient boosting
+# shap                   # Phase 6 — explainability (SHAP)
+# tensorflow             # Phase 6 — deep-learning (LSTM) model

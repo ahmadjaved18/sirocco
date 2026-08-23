@@ -1,0 +1,8 @@
+# Dependencies for the Streamlit dashboard (Streamlit Community Cloud reads this).
+# Kept separate from the root requirements.txt so the hourly/CI workflows don't
+# install Streamlit they never use.
+streamlit>=1.40
+pandas==2.2.3
+sqlalchemy>=2.0
+psycopg2-binary>=2.9
+python-dotenv>=1.0
