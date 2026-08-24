@@ -22,9 +22,9 @@ load_dotenv(PROJECT_ROOT / ".env")
 class Settings:
     """Typed view of our environment. Frozen so it can't be mutated by accident."""
 
-    # Phase 0 — required now
-    aqicn_token: str
-    openweather_api_key: str
+    # Required — the FortyGuard Temperature API is the project's spine
+    fortyguard_api_key: str
+    fortyguard_base_url: str = "https://api.fortyguard.com"
 
     # Phase 1+ — optional until we create the Supabase project
     supabase_url: str | None = None
@@ -46,8 +46,9 @@ def _require(name: str) -> str:
 
 def get_settings() -> Settings:
     return Settings(
-        aqicn_token=_require("AQICN_TOKEN"),
-        openweather_api_key=_require("OPENWEATHER_API_KEY"),
+        fortyguard_api_key=_require("FORTYGUARD_API_KEY"),
+        fortyguard_base_url=os.getenv("FORTYGUARD_BASE_URL")
+        or "https://api.fortyguard.com",
         supabase_url=os.getenv("SUPABASE_URL") or None,
         supabase_anon_key=os.getenv("SUPABASE_ANON_KEY") or None,
         supabase_service_key=os.getenv("SUPABASE_SERVICE_KEY") or None,
