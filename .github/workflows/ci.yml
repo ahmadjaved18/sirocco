@@ -1,7 +1,9 @@
 name: CI
 
-# Fast sanity check on every push/PR: dependencies install and all modules
-# compile. Catches syntax/import breakage before the scheduled jobs run.
+# Fast sanity check on every push: dependencies install, every module compiles,
+# and the core science functions still behave. Deliberately needs no secrets and
+# no network — it must stay green whether or not an API key is configured, so a
+# red build always means a real code problem.
 on:
   push:
     branches: [main]
@@ -17,8 +19,63 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - run: pip install -r requirements.txt -r api/requirements.txt
-      - name: Byte-compile all modules
-        run: python -m compileall ml api
-      - name: Import the API (catches broken routes/imports)
-        run: python -c "from api.main import app; print(len(app.routes), 'routes')"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Byte-compile every module
+        run: python -m compileall -q ml
+
+      - name: Import all modules
+        # Import without touching config: get_settings() requires a real API key
+        # and CI has none. Import failure still catches the common breakages -
+        # a deleted module still referenced, a typo in a signature.
+        run: |
+          python - <<'PY'
+          import importlib
+          modules = [
+              "ml.clients.epa",
+              "ml.clients.fortyguard",
+              "ml.clients.vulnerability",
+              "ml.common.aqi",
+              "ml.common.thermo",
+              "ml.features.pairing",
+              "ml.analysis.interaction",
+              "ml.analysis.risk_index",
+              "ml.pipelines.backfill",
+              "ml.pipelines.surfaces",
+              "ml.tools.build_grid",
+          ]
+          for name in modules:
+              importlib.import_module(name)
+              print("ok", name)
+          PY
+
+      - name: Science smoke tests
+        # These guard the two properties most likely to break silently and least
+        # likely to be noticed: the wet-bulb inversion that recovers temperature,
+        # and the monotonicity of the risk index.
+        run: |
+          python - <<'PY'
+          import numpy as np
+          from ml.common.thermo import wet_bulb_stull, dry_bulb_from_wet_bulb
+          from ml.analysis.risk_index import compound_index
+
+          temps = np.array([0, 10, 20, 30, 40], dtype=float)
+          for rh in (20.0, 50.0, 90.0):
+              humidity = np.full_like(temps, rh)
+              recovered = dry_bulb_from_wet_bulb(wet_bulb_stull(temps, humidity), humidity)
+              assert np.nanmax(np.abs(recovered - temps)) < 1e-3, f"inversion drifted at RH={rh}"
+          print("ok wet-bulb inversion round-trips")
+
+          grid = np.linspace(0, 1, 21)
+          heat, pollution = np.meshgrid(grid, grid)
+          index = compound_index(heat, pollution)
+          assert np.all(np.diff(index, axis=1) >= -1e-12), "not monotone in heat"
+          assert np.all(np.diff(index, axis=0) >= -1e-12), "not monotone in pollution"
+          assert index.min() >= 0.0 and index.max() <= 1.0, "index left [0,1]"
+          # A stronger interaction coefficient must raise compound risk, never lower
+          # it - an earlier formulation had this backwards.
+          assert np.all(compound_index(heat, pollution, 0.55) >= compound_index(heat, pollution, 0.15) - 1e-12)
+          print("ok risk index monotone in heat, pollution and lambda")
+          PY

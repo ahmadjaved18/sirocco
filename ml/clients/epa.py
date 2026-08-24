@@ -23,10 +23,16 @@ pipeline on an email arriving.
 Parameter codes are EPA's own:
     44201 ozone · 88101 PM2.5 FRM/FEM · 42602 NO2 · 81102 PM10
 
-A caution carried over from the London build: a monitor appearing in the site
-list is not a promise of data. The same audit-before-you-spend discipline in
-`ml/tools/audit_species.py` applies here, and matters more, because EPA site
-metadata covers monitors that were decommissioned years ago.
+A caution carried over from the earlier London build: a monitor appearing in a
+site list is not a promise of data. Ranking London sites on their advertised
+species found six of nineteen claimed ozone sites returning nothing at all —
+~209,000 credits of context that would have been paired against empty columns.
+EPA site metadata is worse in this respect, since it still lists monitors
+decommissioned years ago.
+
+`list_monitors` therefore derives the monitor set from the observation files
+themselves, so a monitor only exists if it produced data. Prefer it over
+anything metadata-derived when deciding where to spend.
 """
 from __future__ import annotations
 
@@ -135,6 +141,13 @@ def download_year(species: str, year: int, force: bool = False) -> Path:
 
     url = f"{BASE_URL}/hourly_{PARAMETERS[species]}_{year}.zip"
     path.parent.mkdir(parents=True, exist_ok=True)
+
+    # An interrupted run leaves its .part behind. Clear it rather than resuming
+    # into it: a partial file from a different session has no verified offset,
+    # and appending to it would produce a corrupt archive that only fails much
+    # later, during a read.
+    stale = path.with_suffix(".part")
+    stale.unlink(missing_ok=True)
 
     # Streamed to disk rather than held in memory: these run to 65 MB and there
     # is no reason to buffer the whole thing.

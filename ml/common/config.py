@@ -1,8 +1,14 @@
 """Central configuration.
 
-Every secret (API key, connection string) is read here from the `.env` file and
-nowhere else. That keeps secrets out of the code and gives us one place to look
-when something is misconfigured.
+Every secret is read here from `.env` and nowhere else, so there is one place to
+look when something is misconfigured.
+
+Sirocco needs exactly one credential: `FORTYGUARD_API_KEY`. Every other data
+source it uses — EPA AirData for measured pollution, CDC/ATSDR SVI for social
+vulnerability, Census TIGER for tract boundaries — is served publicly with no
+key and no signup. There is deliberately no database configuration: risk
+surfaces are precomputed and read-only, so they ship as static files rather
+than through a backend that could fail on demo day.
 """
 from __future__ import annotations
 
@@ -26,11 +32,11 @@ class Settings:
     fortyguard_api_key: str
     fortyguard_base_url: str = "https://api.fortyguard.com"
 
-    # Phase 1+ — optional until we create the Supabase project
-    supabase_url: str | None = None
-    supabase_anon_key: str | None = None
-    supabase_service_key: str | None = None
-    supabase_db_url: str | None = None  # Postgres connection string (Feast/psycopg)
+    # Optional — only needed if the live demo should show conditions newer than
+    # EPA's bulk archive, which publishes with a lag of several months.
+    aqs_api_email: str | None = None
+    aqs_api_key: str | None = None
+    airnow_api_key: str | None = None
 
 
 def _require(name: str) -> str:
@@ -49,8 +55,7 @@ def get_settings() -> Settings:
         fortyguard_api_key=_require("FORTYGUARD_API_KEY"),
         fortyguard_base_url=os.getenv("FORTYGUARD_BASE_URL")
         or "https://api.fortyguard.com",
-        supabase_url=os.getenv("SUPABASE_URL") or None,
-        supabase_anon_key=os.getenv("SUPABASE_ANON_KEY") or None,
-        supabase_service_key=os.getenv("SUPABASE_SERVICE_KEY") or None,
-        supabase_db_url=os.getenv("SUPABASE_DB_URL") or None,
+        aqs_api_email=os.getenv("AQS_API_EMAIL") or None,
+        aqs_api_key=os.getenv("AQS_API_KEY") or None,
+        airnow_api_key=os.getenv("AIRNOW_API_KEY") or None,
     )

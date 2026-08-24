@@ -48,10 +48,12 @@ DATA_DIR = PROJECT_ROOT / "data" / "anchors"
 # cost far more than the extra concurrency buys.
 BATCH_SIZE = 8
 
-# Point queries have completed in seconds throughout testing; heatmaps are the
-# slow ones. Keep this tight so a genuinely stuck job surfaces quickly rather
-# than stalling a 288-call backfill.
-ENV_POLL_TIMEOUT = 240
+# Point queries completed in under 15s during recon, then slowed to minutes once
+# the hackathon field started hammering the API. A timeout does not refund the
+# call, so waiting too long only costs time while giving up too early costs
+# 2,900 credits — hence the generous ceiling. `collect_pending` recovers
+# anything that still overruns it.
+ENV_POLL_TIMEOUT = 900
 
 EPA_SPECIES = ["O3", "PM25", "NO2", "PM10"]
 
@@ -125,6 +127,55 @@ def pending_env_months(
     ]
 
 
+def _record_pending(site_id: str, start: date, activity_id: str) -> None:
+    """Remember a submitted-but-uncollected job so it is never re-bought.
+
+    A job that times out has *already been charged*. Retrying it from scratch
+    pays 2,900 credits a second time for data the server is still holding, and
+    its `activity_id` stays valid — so the id is written to disk and
+    `collect_pending` picks the result up on a later pass, for free.
+    """
+    path = DATA_DIR / site_id / f"pending_{start:%Y%m}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps({"activity_id": activity_id, "month": f"{start:%Y-%m}"}),
+        encoding="utf-8",
+    )
+
+
+def collect_pending(anchors: list[dict]) -> int:
+    """Retry every previously-timed-out job. Costs nothing — already paid for."""
+    rows = 0
+    for anchor in anchors:
+        directory = DATA_DIR / anchor["site_id"]
+        if not directory.exists():
+            continue
+        for path in sorted(directory.glob("pending_*.json")):
+            record = json.loads(path.read_text(encoding="utf-8"))
+            stamp = path.stem.replace("pending_", "")
+            target = DATA_DIR / anchor["site_id"] / f"env_{stamp}.parquet"
+            if target.exists():
+                path.unlink()
+                continue
+
+            job = fortyguard.Job(activity_id=record["activity_id"], kind="env_params")
+            try:
+                frame = fortyguard.env_params_frame(
+                    fortyguard.wait(job, timeout_seconds=ENV_POLL_TIMEOUT)
+                )
+            except FortyGuardError:
+                continue  # still not ready; leave the marker for the next pass
+
+            if frame.empty:
+                continue
+            frame["site_id"] = anchor["site_id"]
+            frame.to_parquet(target, index=False)
+            path.unlink()
+            rows += len(frame)
+            print(f"    ^ recovered {anchor['site_id']} {record['month']}: {len(frame)} hours")
+    return rows
+
+
 def fetch_env_batch(work: list[tuple[dict, date]]) -> int:
     """Submit a batch of env_params jobs, then collect them. Returns rows written."""
     submitted = []
@@ -135,6 +186,10 @@ def fetch_env_batch(work: list[tuple[dict, date]]) -> int:
                 lat=anchor["lat"], lon=anchor["lon"], start=start, end=end
             )
             submitted.append((anchor, start, job))
+            # Recorded at submit time, not on failure: if this process dies
+            # between submitting and collecting, the credits are spent and only
+            # this file can recover them.
+            _record_pending(anchor["site_id"], start, job.activity_id)
         except FortyGuardError as exc:
             print(f"    ! submit failed {anchor['site_id']} {start:%Y-%m}: {exc}")
         time.sleep(0.4)  # gentle pacing; the API is async but the gateway is not
@@ -146,6 +201,7 @@ def fetch_env_batch(work: list[tuple[dict, date]]) -> int:
             frame = fortyguard.env_params_frame(result)
         except FortyGuardError as exc:
             print(f"    ! {anchor['site_id']} {start:%Y-%m}: {exc}")
+            print(f"      (paid for; activity_id saved, will be collected on the next run)")
             continue
 
         if frame.empty:
@@ -162,7 +218,9 @@ def fetch_env_batch(work: list[tuple[dict, date]]) -> int:
     return rows
 
 
-def fetch_epa_observations(grid: dict, years: list[int], force: bool = False) -> int:
+def fetch_epa_observations(
+    grid: dict, years: list[int], species_list: list[str] | None = None
+) -> int:
     """Download EPA bulk archives once, then split them per anchor. Free.
 
     Unlike the FortyGuard half there is nothing per-anchor to request: each
@@ -174,7 +232,7 @@ def fetch_epa_observations(grid: dict, years: list[int], force: bool = False) ->
     bbox = grid["city"]["anchor_bbox"]
 
     merged: dict[str, pd.DataFrame] = {}
-    for species in EPA_SPECIES:
+    for species in (species_list or EPA_SPECIES):
         print(f"  {species}: loading {years}...")
         observations = epa.load_species(species, years, bbox)
         if observations.empty:
@@ -196,8 +254,9 @@ def fetch_epa_observations(grid: dict, years: list[int], force: bool = False) ->
     rows = 0
     for site_id, frame in merged.items():
         path = _obs_path(site_id)
-        if path.exists() and not force:
-            continue
+        # Always rewritten rather than skipped-if-present. These are assembled
+        # from the local subset cache, so rewriting is nearly free, and skipping
+        # would silently keep a narrower file when a species is added later.
         frame = frame.sort_values("ts").reset_index(drop=True)
         frame["site_id"] = site_id
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -212,6 +271,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Backfill Sirocco's paired archive")
     parser.add_argument("--months", type=int, default=12, help="months of history")
     parser.add_argument("--years", type=int, nargs="+", default=[2025, 2026])
+    parser.add_argument(
+        "--species", nargs="+", default=None,
+        help="EPA species to load (default: all). Narrow it to skip slow downloads.",
+    )
     parser.add_argument("--dry-run", action="store_true", help="report cost, fetch nothing")
     parser.add_argument("--epa-only", action="store_true", help="skip FortyGuard, spend nothing")
     parser.add_argument("--max-calls", type=int, default=None, help="cap credit spend this run")
@@ -228,7 +291,7 @@ def main() -> None:
     # which FortyGuard months are worth paying for.
     if not args.dry_run:
         print("\nEPA ground truth (free)...")
-        epa_rows = fetch_epa_observations(grid, args.years)
+        epa_rows = fetch_epa_observations(grid, args.years, args.species)
         print(f"  {epa_rows:,} rows\n")
 
     covered = epa_covered_months(anchors)
@@ -273,6 +336,13 @@ def main() -> None:
 
     if args.epa_only:
         return
+
+    # Free: collect anything already paid for but never retrieved.
+    recovered = collect_pending(anchors)
+    if recovered:
+        print(f"\nrecovered {recovered:,} hours from previously-paid jobs")
+        pending = pending_env_months(anchors, starts, covered or None)
+        print(f"  remaining to buy: {len(pending)} calls")
 
     print(f"\nFortyGuard context ({len(pending)} calls, batches of {BATCH_SIZE})...")
     total = 0
