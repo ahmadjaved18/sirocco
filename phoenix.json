@@ -1,0 +1,499 @@
+{
+  "_comment": "Sirocco's Phoenix analysis grid. Anchors are EPA AQS monitors, selected on hours of data actually delivered rather than on advertised capability. Regenerate with: python -m ml.tools.build_grid",
+  "city": {
+    "id": "phoenix",
+    "name": "Phoenix",
+    "state": "Arizona",
+    "country": "United States",
+    "timezone": "America/Phoenix",
+    "utc_offset_hours": -7,
+    "anchor_bbox": {
+      "west": -112.4,
+      "south": 33.2,
+      "east": -111.6,
+      "north": 33.75
+    },
+    "demo_bbox": {
+      "west": -112.13,
+      "south": 33.4,
+      "east": -112.04,
+      "north": 33.49
+    },
+    "demo_area_sq_miles": 32.2
+  },
+  "aoi": {
+    "type": "FeatureCollection",
+    "features": [
+      {
+        "type": "Feature",
+        "properties": {},
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                -112.13,
+                33.4
+              ],
+              [
+                -112.04,
+                33.4
+              ],
+              [
+                -112.04,
+                33.49
+              ],
+              [
+                -112.13,
+                33.49
+              ],
+              [
+                -112.13,
+                33.4
+              ]
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  "budget": {
+    "credits_total": 2000000,
+    "credits_per_env_call": 2900,
+    "credits_per_heatmap_call": 4220,
+    "planned_backfill_calls": 288,
+    "planned_backfill_credits": 835200
+  },
+  "anchors": [
+    {
+      "site_id": "04-013-0019",
+      "name": "WEST PHOENIX",
+      "lat": 33.48378,
+      "lon": -112.14256,
+      "land_use": "RESIDENTIAL",
+      "location_setting": "SUBURBAN",
+      "exposure_rank": 2,
+      "county": "Maricopa",
+      "species": [
+        "NO2",
+        "O3",
+        "PM10",
+        "PM25"
+      ],
+      "hours_by_species": {
+        "O3": 2146,
+        "PM25": 2151,
+        "NO2": 2141,
+        "PM10": 2151
+      }
+    },
+    {
+      "site_id": "04-013-1003",
+      "name": "MESA",
+      "lat": 33.41018,
+      "lon": -111.86536,
+      "land_use": "COMMERCIAL",
+      "location_setting": "SUBURBAN",
+      "exposure_rank": 4,
+      "county": "Maricopa",
+      "species": [
+        "O3",
+        "PM10",
+        "PM25"
+      ],
+      "hours_by_species": {
+        "O3": 2152,
+        "PM25": 2076,
+        "PM10": 2076
+      }
+    },
+    {
+      "site_id": "04-013-1004",
+      "name": "NORTH PHOENIX",
+      "lat": 33.56031,
+      "lon": -112.06619,
+      "land_use": "RESIDENTIAL",
+      "location_setting": "SUBURBAN",
+      "exposure_rank": 2,
+      "county": "Maricopa",
+      "species": [
+        "O3",
+        "PM10",
+        "PM25"
+      ],
+      "hours_by_species": {
+        "O3": 2151,
+        "PM25": 2143,
+        "PM10": 2145
+      }
+    },
+    {
+      "site_id": "04-013-4005",
+      "name": "TEMPE",
+      "lat": 33.41123,
+      "lon": -111.93471,
+      "land_use": "RESIDENTIAL",
+      "location_setting": "URBAN AND CENTER CITY",
+      "exposure_rank": 3,
+      "county": "Maricopa",
+      "species": [
+        "O3",
+        "PM10",
+        "PM25"
+      ],
+      "hours_by_species": {
+        "O3": 2124,
+        "PM25": 2149,
+        "PM10": 2151
+      }
+    },
+    {
+      "site_id": "04-013-2001",
+      "name": "GLENDALE",
+      "lat": 33.57453,
+      "lon": -112.19193,
+      "land_use": "RESIDENTIAL",
+      "location_setting": "RURAL",
+      "exposure_rank": 2,
+      "county": "Maricopa",
+      "species": [
+        "O3",
+        "PM10",
+        "PM25"
+      ],
+      "hours_by_species": {
+        "O3": 2150,
+        "PM25": 2145,
+        "PM10": 2149
+      }
+    },
+    {
+      "site_id": "04-013-3002",
+      "name": "CENTRAL PHOENIX",
+      "lat": 33.45797,
+      "lon": -112.04659,
+      "land_use": "RESIDENTIAL",
+      "location_setting": "URBAN AND CENTER CITY",
+      "exposure_rank": 3,
+      "county": "Maricopa",
+      "species": [
+        "NO2",
+        "O3",
+        "PM10"
+      ],
+      "hours_by_species": {
+        "O3": 2119,
+        "NO2": 2100,
+        "PM10": 2109
+      }
+    },
+    {
+      "site_id": "04-013-5100",
+      "name": "Fort McDowell/Yuma Frank",
+      "lat": 33.629246,
+      "lon": -111.676928,
+      "land_use": "AGRICULTURAL",
+      "location_setting": "SUBURBAN",
+      "exposure_rank": 2,
+      "county": "Maricopa",
+      "species": [
+        "O3",
+        "PM10"
+      ],
+      "hours_by_species": {
+        "O3": 3612,
+        "PM10": 3363
+      }
+    },
+    {
+      "site_id": "04-013-3003",
+      "name": "SOUTH SCOTTSDALE",
+      "lat": 33.47968,
+      "lon": -111.91721,
+      "land_use": "RESIDENTIAL",
+      "location_setting": "SUBURBAN",
+      "exposure_rank": 2,
+      "county": "Maricopa",
+      "species": [
+        "O3",
+        "PM10"
+      ],
+      "hours_by_species": {
+        "O3": 2152,
+        "PM10": 2153
+      }
+    },
+    {
+      "site_id": "04-013-4004",
+      "name": "WEST CHANDLER",
+      "lat": 33.29896,
+      "lon": -111.88426,
+      "land_use": "RESIDENTIAL",
+      "location_setting": "SUBURBAN",
+      "exposure_rank": 2,
+      "county": "Maricopa",
+      "species": [
+        "O3",
+        "PM10"
+      ],
+      "hours_by_species": {
+        "O3": 2150,
+        "PM10": 2130
+      }
+    },
+    {
+      "site_id": "04-013-7024",
+      "name": "High School Air Monitoring Station",
+      "lat": 33.508125,
+      "lon": -111.83852,
+      "land_use": "RESIDENTIAL",
+      "location_setting": "RURAL",
+      "exposure_rank": 2,
+      "county": "Maricopa",
+      "species": [
+        "O3",
+        "PM10"
+      ],
+      "hours_by_species": {
+        "O3": 2149,
+        "PM10": 2139
+      }
+    },
+    {
+      "site_id": "04-013-4010",
+      "name": "DYSART",
+      "lat": 33.63718,
+      "lon": -112.34185,
+      "land_use": "COMMERCIAL",
+      "location_setting": "SUBURBAN",
+      "exposure_rank": 4,
+      "county": "Maricopa",
+      "species": [
+        "O3",
+        "PM10"
+      ],
+      "hours_by_species": {
+        "O3": 2143,
+        "PM10": 2124
+      }
+    },
+    {
+      "site_id": "04-013-7022",
+      "name": "Lehi Air Monitoring Station",
+      "lat": 33.474609,
+      "lon": -111.805769,
+      "land_use": "RESIDENTIAL",
+      "location_setting": "RURAL",
+      "exposure_rank": 2,
+      "county": "Maricopa",
+      "species": [
+        "O3",
+        "PM10"
+      ],
+      "hours_by_species": {
+        "O3": 2134,
+        "PM10": 2099
+      }
+    },
+    {
+      "site_id": "04-013-9702",
+      "name": "BLUE POINT-SHERIFF STATION-TONTO NF-SALT RIVER RECREATION AREA",
+      "lat": 33.54558,
+      "lon": -111.60972,
+      "land_use": "DESERT",
+      "location_setting": "RURAL",
+      "exposure_rank": 1,
+      "county": "Maricopa",
+      "species": [
+        "O3"
+      ],
+      "hours_by_species": {
+        "O3": 2152
+      }
+    },
+    {
+      "site_id": "04-013-1010",
+      "name": "FALCON FIELD",
+      "lat": 33.45244,
+      "lon": -111.73327,
+      "land_use": "RESIDENTIAL",
+      "location_setting": "SUBURBAN",
+      "exposure_rank": 2,
+      "county": "Maricopa",
+      "species": [
+        "O3"
+      ],
+      "hours_by_species": {
+        "O3": 2151
+      }
+    },
+    {
+      "site_id": "04-013-4003",
+      "name": "SOUTH PHOENIX",
+      "lat": 33.40314,
+      "lon": -112.07526,
+      "land_use": "RESIDENTIAL",
+      "location_setting": "URBAN AND CENTER CITY",
+      "exposure_rank": 3,
+      "county": "Maricopa",
+      "species": [
+        "O3"
+      ],
+      "hours_by_species": {
+        "O3": 2151
+      }
+    },
+    {
+      "site_id": "04-013-2005",
+      "name": "PINNACLE PEAK",
+      "lat": 33.70639,
+      "lon": -111.85575,
+      "land_use": "RESIDENTIAL",
+      "location_setting": "SUBURBAN",
+      "exposure_rank": 2,
+      "county": "Maricopa",
+      "species": [
+        "O3"
+      ],
+      "hours_by_species": {
+        "O3": 2143
+      }
+    },
+    {
+      "site_id": "04-013-9704",
+      "name": "FOUNTAIN HILLS",
+      "lat": 33.61092,
+      "lon": -111.72534,
+      "land_use": "RESIDENTIAL",
+      "location_setting": "SUBURBAN",
+      "exposure_rank": 2,
+      "county": "Maricopa",
+      "species": [
+        "O3"
+      ],
+      "hours_by_species": {
+        "O3": 2142
+      }
+    },
+    {
+      "site_id": "04-013-7021",
+      "name": "Red Mountain Air Monitoring Station",
+      "lat": 33.507992,
+      "lon": -111.755334,
+      "land_use": "DESERT",
+      "location_setting": "RURAL",
+      "exposure_rank": 1,
+      "county": "Maricopa",
+      "species": [
+        "O3"
+      ],
+      "hours_by_species": {
+        "O3": 2136
+      }
+    },
+    {
+      "site_id": "04-013-9997",
+      "name": "JLG SUPERSITE",
+      "lat": 33.503833,
+      "lon": -112.095767,
+      "land_use": "RESIDENTIAL",
+      "location_setting": "URBAN AND CENTER CITY",
+      "exposure_rank": 3,
+      "county": "Maricopa",
+      "species": [
+        "NO2",
+        "PM10",
+        "PM25"
+      ],
+      "hours_by_species": {
+        "PM25": 2157,
+        "NO2": 2113,
+        "PM10": 2157
+      }
+    },
+    {
+      "site_id": "04-013-4021",
+      "name": "Eastwood",
+      "lat": 33.41046,
+      "lon": -112.00264,
+      "land_use": "COMMERCIAL",
+      "location_setting": "URBAN AND CENTER CITY",
+      "exposure_rank": 4,
+      "county": "Maricopa",
+      "species": [
+        "NO2",
+        "PM25"
+      ],
+      "hours_by_species": {
+        "PM25": 2148,
+        "NO2": 2142
+      }
+    },
+    {
+      "site_id": "04-013-9812",
+      "name": "DURANGO COMPLEX",
+      "lat": 33.4265,
+      "lon": -112.11821,
+      "land_use": "COMMERCIAL",
+      "location_setting": "URBAN AND CENTER CITY",
+      "exposure_rank": 4,
+      "county": "Maricopa",
+      "species": [
+        "PM10",
+        "PM25"
+      ],
+      "hours_by_species": {
+        "PM25": 2135,
+        "PM10": 2135
+      }
+    },
+    {
+      "site_id": "04-013-4009",
+      "name": "WEST 43RD AVENUE",
+      "lat": 33.40635,
+      "lon": -112.14426,
+      "land_use": "INDUSTRIAL",
+      "location_setting": "URBAN AND CENTER CITY",
+      "exposure_rank": 4,
+      "county": "Maricopa",
+      "species": [
+        "PM10"
+      ],
+      "hours_by_species": {
+        "PM10": 2153
+      }
+    },
+    {
+      "site_id": "04-013-7020",
+      "name": "Senior Center Air Monitoring Station",
+      "lat": 33.488131,
+      "lon": -111.855443,
+      "land_use": "RESIDENTIAL",
+      "location_setting": "RURAL",
+      "exposure_rank": 2,
+      "county": "Maricopa",
+      "species": [
+        "PM10"
+      ],
+      "hours_by_species": {
+        "PM10": 2150
+      }
+    },
+    {
+      "site_id": "04-013-7003",
+      "name": "St Johns Air Monitoring Site",
+      "lat": 33.290229,
+      "lon": -112.160597,
+      "land_use": "RESIDENTIAL",
+      "location_setting": "RURAL",
+      "exposure_rank": 2,
+      "county": "Maricopa",
+      "species": [
+        "PM10"
+      ],
+      "hours_by_species": {
+        "PM10": 2123
+      }
+    }
+  ]
+}

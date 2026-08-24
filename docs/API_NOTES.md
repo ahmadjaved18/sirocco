@@ -4,6 +4,99 @@ Everything here was verified against a live Hackathon key on 24 Aug 2026, not
 read off a spec. Where the published docs and observed behaviour disagree, the
 observation wins and the disagreement is noted.
 
+---
+
+## Read this first: coverage is United States only
+
+The plan comparison table states **"Regional coverage: United States only"** for
+every tier, and the input constraints say plainly:
+
+> During the current release, coordinates must fall within the United States.
+
+**This is not enforced consistently, and that inconsistency cost us a day.**
+
+`POST /v1/env_params` **accepts non-US coordinates, returns plausible-looking
+data, and charges full price for it.** A London pull came back with sensible
+values — June mean 18.9 °C, July 22.1 °C, a correct-looking ozone diurnal
+curve — which read as confirmation that London was covered. It was not. Those
+numbers come from some global fallback, not from the Large Temperature Models
+the product is built on.
+
+The endpoint that tells the truth is `/v1/heatmap`. For a London polygon it
+processed for 2 h 20 m and returned:
+
+```json
+{"map_data": {"type": "FeatureCollection", "features": []},
+ "stats_data": {"n_cells": 0}}
+```
+
+Empty. Not an error, not a 400 — a successful, empty surface.
+
+Note also that their documented behaviour for out-of-range input is `400 Bad
+Request` **and not charged against your credit balance**. Out-of-coverage
+`env_params` calls were charged at the full 2,900 credits each.
+
+**Lesson: validate coverage with `/v1/heatmap` and check `n_cells > 0` before
+spending anything.** A successful `env_params` response proves nothing about
+whether a location is really supported.
+
+## The two endpoints disagree about time
+
+**`env_params` returns UTC. `heatmap` takes `start_time` in local time.**
+
+Verified by pulling a full day for downtown Phoenix (UTC-7, no DST) and reading
+the diurnal curve off `env_params`:
+
+| | UTC hour | local hour | plausible? |
+|---|---|---|---|
+| daily minimum, 32.4 °C | 13:00 | 06:00 | yes — dawn |
+| daily maximum, 41.9 °C | 22:00 | 15:00 | yes — mid-afternoon |
+
+So `env_params` timestamps are genuinely UTC. Cross-checking heatmap requests
+against that same curve:
+
+| heatmap `start_time` | heatmap mean | `env_params` same UTC | `env_params` same **local** |
+|---|---|---|---|
+| `23:00` | 28.16 °C | 38.37 °C ✗ | **28.95 °C** ✓ |
+| `12:00` | 40.22 °C | 32.79 °C ✗ | **39.44 °C** ✓ |
+
+Both heatmaps match the *local* interpretation to within ~0.8 °C and miss the
+UTC one by ~7-10 °C.
+
+Get this wrong and every surface shifts by the UTC offset — for Phoenix, seven
+hours, which turns mid-afternoon into pre-dawn. Nothing errors; the numbers are
+simply for a different time of day. Convert local -> UTC when joining heatmap
+tiles to `env_params` series.
+
+## Credit cost per endpoint (measured)
+
+| Endpoint | Credits per call |
+|---|---|
+| `env_params` | 2,900 |
+| `heatmap` | **4,220** |
+
+Heatmaps are charged **even when they return zero cells** — the out-of-coverage
+London jobs were billed in full. Their documented promise that invalid requests
+are "not charged against your credit balance" did not hold for either case we
+hit.
+
+## Plan limits
+
+| Capability | API Basic | API Premium | API Startup |
+|---|---|---|---|
+| Monthly credits | 1,000,000 | 5,000,000 | 1,000,000 |
+| Heatmap max area | 10 mi² | **50 mi²** | 10 mi² |
+| Environmental parameters | 3 per request | **all** | 3 per request |
+| Satellite / street-view segmentation | no | yes | no |
+| Regional coverage | US only | US only | US only |
+
+The Hackathon plan carries 2,000,000 credits and returned all 15 environmental
+parameters, so it behaves at Premium level for our purposes.
+
+**The 50 mi² heatmap cap is easy to blow past.** A 0.25° × 0.13° bounding box is
+roughly 92 mi² — nearly double the ceiling — so an AOI that looks modest on a
+map may still be rejected or truncated. Size AOIs in mi², not degrees.
+
 The docs site (`docs-api.fortyguard.com`) is an Angular SPA with no reachable
 OpenAPI document — every `/openapi.json`-style path returns the app shell. The
 endpoint reference below was recovered from the client bundle and then confirmed
@@ -130,6 +223,12 @@ humidity — a usable fallback for the hyperlocal temperature layer.
 
 ### Air quality is *not* hyperlocal
 
+> Measured in London, i.e. **outside the supported region** — see the coverage
+> warning at the top. The conclusion is very likely to hold inside the US too,
+> since identical CO2 across kilometres indicates a coarse gridded model rather
+> than anything local, but it should be re-measured on US coordinates before
+> being relied on.
+
 Two London points 5 km apart, same hour:
 
 | | Westminster | Hackney | Δ |
@@ -206,6 +305,9 @@ forward limit is what Sirocco's horizon-extension work targets.
 
 ## Gotchas, collected
 
+0. **Coverage is US-only, and `env_params` does not enforce it.** Validate any
+   new city with a small `/v1/heatmap` call and require `n_cells > 0` before
+   committing spend.
 1. Header is `api-key`.
 2. A `500` on `env_params` almost always means a malformed `date_time` — most
    often a missing `start_time` — not a server fault.

@@ -185,18 +185,18 @@ def fit_heat_ozone(
     )
 
 
-def coupling_by_site_type(panel: pd.DataFrame, **kwargs) -> list[CouplingResult]:
-    """Fit the coupling separately per site type.
+def coupling_by_setting(panel: pd.DataFrame, **kwargs) -> list[CouplingResult]:
+    """Fit the coupling separately per location setting.
 
     Worth doing because the mechanism predicts a *difference*: ozone is
-    destroyed by fresh traffic NO, so kerbside sites should show weaker apparent
-    heat-ozone coupling than urban background ones. Recovering that gradient
-    from the data is a strong check that the fit is picking up chemistry rather
-    than noise.
+    titrated away by fresh traffic NO, so central-city monitors should show
+    weaker apparent heat-ozone coupling than suburban or rural ones. Recovering
+    that gradient from the data is a strong check that the fit is picking up
+    chemistry rather than noise.
     """
     results = []
-    for site_type, group in panel.groupby("site_type"):
-        result = fit_heat_ozone(group, scope=str(site_type), **kwargs)
+    for setting, group in panel.groupby("location_setting"):
+        result = fit_heat_ozone(group, scope=str(setting), **kwargs)
         if result:
             results.append(result)
     return sorted(results, key=lambda r: r.slope, reverse=True)
@@ -221,9 +221,7 @@ def compound_exceedance(
         return pd.DataFrame()
 
     rows = []
-    for site_code, group in panel.groupby("site_code"):
-        hot = group["temp_c"] > heat_c
-
+    for site_id, group in panel.groupby("site_id"):
         for pollutant, threshold in (("o3_obs", ozone), ("pm25_obs", pm25)):
             if pollutant not in group.columns:
                 continue
@@ -251,8 +249,8 @@ def compound_exceedance(
             # `lift_reliable` marks the rows that can carry any.
             rows.append(
                 {
-                    "site_code": site_code,
-                    "site_type": valid["site_type"].iloc[0],
+                    "site_id": site_id,
+                    "setting": valid["location_setting"].iloc[0],
                     "pollutant": pollutant.replace("_obs", ""),
                     "hours": len(valid),
                     "n_hot": int(hot_valid.sum()),
@@ -274,17 +272,23 @@ def compound_exceedance(
 
 
 def hourly_profile(panel: pd.DataFrame) -> pd.DataFrame:
-    """Mean temperature and pollutant load by hour of day.
+    """Mean temperature and pollutant load by hour of day, in **local** time.
 
     Drives the "which hours" half of the product: the compound peak does not
     have to coincide with either the temperature peak or the traffic peak, and
     where it lands is what an outdoor worker actually needs told to them.
+
+    Grouped on `local_hour`, not the UTC `hour`. Phoenix is UTC-7, so plotting
+    the UTC column would shift every curve by seven hours and place the
+    overnight heat peak in the middle of the working day — a chart that is
+    right about magnitude and wrong about when.
     """
     if "temp_c" not in panel.columns:
         return pd.DataFrame()
 
+    hour_column = "local_hour" if "local_hour" in panel.columns else "hour"
     available = [c for c in ("temp_c", "wet_bulb_c", "o3_obs", "pm25_obs", "no2_obs") if c in panel]
-    profile = panel.groupby("hour")[available].mean().round(2)
+    profile = panel.groupby(hour_column)[available].mean().round(2)
     return profile.reset_index()
 
 
@@ -293,9 +297,9 @@ def summarise(panel: pd.DataFrame) -> dict:
     pooled = fit_heat_ozone(panel, scope="pooled")
     return {
         "pooled_coupling": pooled,
-        "by_site_type": coupling_by_site_type(panel),
+        "by_setting": coupling_by_setting(panel),
         "exceedance": compound_exceedance(panel),
         "hourly": hourly_profile(panel),
-        "n_sites": panel["site_code"].nunique() if "site_code" in panel else 0,
+        "n_sites": panel["site_id"].nunique() if "site_id" in panel else 0,
         "n_hours": len(panel),
     }
