@@ -127,6 +127,11 @@ def pending_env_months(
     ]
 
 
+def _pending_marker(site_id: str, start: date) -> Path:
+    """Path of the marker recording a submitted-but-uncollected job."""
+    return DATA_DIR / site_id / f"pending_{start:%Y%m}.json"
+
+
 def _record_pending(site_id: str, start: date, activity_id: str) -> None:
     """Remember a submitted-but-uncollected job so it is never re-bought.
 
@@ -135,7 +140,7 @@ def _record_pending(site_id: str, start: date, activity_id: str) -> None:
     its `activity_id` stays valid — so the id is written to disk and
     `collect_pending` picks the result up on a later pass, for free.
     """
-    path = DATA_DIR / site_id / f"pending_{start:%Y%m}.json"
+    path = _pending_marker(site_id, start)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps({"activity_id": activity_id, "month": f"{start:%Y-%m}"}),
@@ -212,6 +217,11 @@ def fetch_env_batch(work: list[tuple[dict, date]]) -> int:
         path = _env_path(anchor["site_id"], start)
         path.parent.mkdir(parents=True, exist_ok=True)
         frame.to_parquet(path, index=False)
+        # Clear the marker now the data is safely on disk. Without this the
+        # pending count keeps counting collected months, and that count is the
+        # signal for how much paid-for work still needs recovering — a wrong
+        # number here means either wasted polling or an unnoticed gap.
+        _pending_marker(anchor["site_id"], start).unlink(missing_ok=True)
         rows += len(frame)
         print(f"    + {anchor['site_id']} {start:%Y-%m}: {len(frame)} hours")
 
