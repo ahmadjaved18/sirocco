@@ -39,8 +39,6 @@ web/.env*.local
 Thumbs.db
 .idea/
 
-# --- Local project instructions (not part of the public repo) ---
-CLAUDE.md
 
 # --- Generated risk surfaces ---
 # These ARE committed, deliberately. They are derived data, but regenerating
