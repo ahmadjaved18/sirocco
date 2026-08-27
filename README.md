@@ -94,6 +94,21 @@ recovery window. The hours that matter most are the ones a daytime map misses.
 
 ## The product
 
+**Today, and the hours ahead.** `env_params` returns the full local day per
+location, so past hours are analysis and the remainder is forecast — asking
+early morning gives ~20 hours of lead time across all 24 monitors, with the
+observed/forecast boundary drawn explicitly on the chart. On top of that sits a
+**shift planner**: pick a site and a shift length, get the window with the least
+compound exposure. On the demo day an 8-hour shift starting 22:00 rather than
+08:00 cuts exposure 27.6%.
+
+Measured horizon, not assumed: today returns 24 hourly rows; **tomorrow's job
+fails and the day after is rejected at submit**, so the horizon ends at local
+midnight. The `/v1/heatmap` tile grid lags a further day — a request for today
+returns `Completed` with zero features whether the hour asked for is past or
+future — which is why the forward view is computed at monitor anchors rather
+than as a tile surface.
+
 An interactive risk surface over central Phoenix — 8,287 tiles at 100 m, 24
 hours, for a documented compound event (22 Aug 2025: metro ozone averaging
 103 µg/m³, above the WHO guideline all day, in 41 °C heat).

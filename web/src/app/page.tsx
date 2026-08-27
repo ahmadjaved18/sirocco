@@ -1,4 +1,5 @@
 import RiskExplorer from "@/components/RiskExplorer";
+import TodayForecast from "@/components/TodayForecast";
 
 export default function Home() {
   return (
@@ -17,14 +18,20 @@ export default function Home() {
         </p>
       </header>
 
+      {/* Forward-looking view leads: this is the product, not the retrospective. */}
+      <section className="mb-10">
+        <TodayForecast />
+      </section>
+
       <section className="mb-10">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold">
-            22 August 2025 — a compound event
+            22 August 2025 — validated against measured ground truth
           </h2>
           <p className="text-sm text-black/55 dark:text-white/55">
-            Metro ozone averaged 103&nbsp;µg/m³ that day, above the WHO
-            guideline for every hour, in 41&nbsp;°C heat.
+            100&nbsp;m tiles against EPA-measured pollution. Metro ozone averaged
+            103&nbsp;µg/m³ that day, above the WHO guideline for every hour, in
+            41&nbsp;°C heat.
           </p>
         </div>
         <RiskExplorer />
