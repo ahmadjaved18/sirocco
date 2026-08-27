@@ -1,175 +1,144 @@
 # Sirocco — System Architecture
 
-*How the pieces fit, and why they were chosen. Companion to [PRD.md](PRD.md).*
+*How the pieces fit, and why. Companion to [PRD.md](PRD.md) and
+[API_NOTES.md](API_NOTES.md).*
 
 ---
 
 ## 1. Shape of the system
 
-Three decoupled pipeline stages meet only in the database. Nothing calls
-anything else directly; each stage reads what the previous stage wrote to
-Postgres and writes its own output back. This is what lets everything run on
-free tiers, on a schedule, with no servers to keep alive.
+Everything is **precomputed offline and served as static files**. There is no
+database and no API layer. That is a deliberate choice, not a shortcut — the
+output is read-only risk surfaces that change only when a pipeline runs, so a
+backend would add a failure mode on demo day and buy nothing.
 
 ```
-        ┌─────────────────────────────────────────────────────┐
-        │                    DATA SOURCES                     │
-        │  FortyGuard API          City AQ sensor network     │
-        │  (geohash6 temp:         (hyperlocal O3 / PM2.5)    │
-        │   historic · live ·                                 │
-        │   12h forecast)          Synoptic NWP (GFS/ECMWF)   │
-        └───────────┬─────────────────────┬───────────────────┘
-                    │                     │
-              ┌─────▼─────────────────────▼─────┐
-              │        FEATURE PIPELINE         │  GitHub Actions, hourly
-              │  fetch → align to geohash6 grid │
-              │  → engineer → feature store     │
-              └───────────────┬─────────────────┘
-                              │
-        ┌─────────────────────▼─────────────────────┐
-        │            Supabase Postgres              │
-        │  features · model registry · forecasts ·  │
-        │  risk surfaces · alerts                   │
-        └───────┬───────────────────────────┬───────┘
-                │                           │
-   ┌────────────▼────────────┐   ┌──────────▼──────────────┐
-   │    TRAINING PIPELINE    │   │   INFERENCE PIPELINE    │  hourly
-   │  fit interaction terms, │   │  12h risk surface →     │
-   │  spatial downscaler;    │   │  (stretch: 72h) →       │
-   │  backtest → promote     │   │  early-warning alerts   │
-   │  (scheduled, daily)     │   └──────────┬──────────────┘
-   └─────────────────────────┘              │
-                                 ┌──────────▼──────────────┐
-                                 │   FastAPI (read-only)   │
-                                 │   /risk /grid /alerts   │
-                                 └──────────┬──────────────┘
-                                            │
-                                 ┌──────────▼──────────────┐
-                                 │   Next.js web app       │
-                                 │   map · time scrubber · │
-                                 │   warnings   (Vercel)   │
-                                 └─────────────────────────┘
+  FortyGuard Temperature API        EPA AirData           CDC SVI + Census TIGER
+  ├─ /v1/heatmap   100 m tiles      hourly O3/PM2.5       tract vulnerability
+  └─ /v1/env_params point series     national bulk ZIP     + tract boundaries
+     (async submit → poll)           no key                no key
+            │                            │                        │
+            └──────────────┬─────────────┴────────────────────────┘
+                           ▼
+   ml/tools/build_grid          choose anchor monitors on measured coverage
+   ml/pipelines/backfill        paired archive   (paid, budget-guarded)
+   ml/pipelines/surfaces        hourly heat tiles (paid, async)
+   ml/pipelines/risk_surface    fuse → compound index → columnar JSON
+   ml/pipelines/shift_planner   per-tile 24 h profiles + safest windows
+   ml/pipelines/forecast        today + forward hours at anchors
+                           │
+                           ▼
+        web/public/surfaces/*.json   →   Next.js + canvas  (Vercel)
 ```
 
-## 2. The grid
+## 2. The two FortyGuard endpoints do different jobs
 
-Everything is keyed on **geohash6 cells** (~1.2 km × 0.6 km) — FortyGuard's
-native resolution. One grid, one join key, end to end:
-
-- FortyGuard temperature arrives already keyed by geohash6.
-- AQ sensor readings are interpolated onto cell centroids (IDW baseline;
-  upgraded only if validation demands it).
-- Risk surfaces, alerts, and every API response are keyed
-  `(geohash6, valid_hour)`.
-
-Grid extent is decided by measured API rate limits, not ambition: the sprint
-covers the chosen city's core — enough cells that adjacent neighbourhoods
-visibly diverge, few enough that an hourly refresh fits the quota with
-headroom.
-
-## 3. Data layer
-
-**Supabase Postgres** holds five families of tables:
-
-| Family | Contents |
-|---|---|
-| `features` | Aligned hourly per-cell observations: temp, pollutants, met covariates, engineered features |
-| `registry` | Trained model artifacts + metrics; a promotion flag marks what inference uses |
-| `forecasts` | Per-cell, per-hour predicted temp/pollutants with horizon + issue time |
-| `risk` | The computed compound index per cell-hour, with components (heat / pollution / interaction) stored separately for explainability |
-| `alerts` | Threshold crossings: cell, window open/close, driver |
-
-Historical FortyGuard pulls are cached here permanently — the archive is
-paid for once per cell-hour, then re-read for free. This is also the rate-limit
-strategy: the API is only ever asked for what Postgres doesn't already hold.
-
-## 4. Modelling
-
-Three model components, in order of product importance:
-
-### 4.1 Interaction analysis (Data Analysis & Correlation track)
-
-The empirical spine. From the city's paired temperature/pollutant history:
-
-- co-variation of heat and ozone/PM fields in time and space
-- a fitted interaction term for the risk index — cross-validated, and
-  benchmarked against published heat–ozone exposure–response relationships
-- honest reporting: effect sizes with uncertainty, not just a heatmap
-
-Ships as both a document (analysis judges can read) and code (the term the
-index actually uses).
-
-### 4.2 Compound risk index
-
-`risk(cell, hour) = f(heat load, pollutant load, fitted interaction)`
-
-Design rules: monotone in both inputs; components reported separately so every
-score decomposes into *heat + air + compounding*; thresholds mapped to an
-interpretable banded scale for the warning layer.
-
-### 4.3 Forecast models (Model Designing track)
-
-- **12 h (core):** FortyGuard's forecast consumed directly for temperature; a
-  light per-cell statistical model forecasts pollutants (persistence +
-  met-driven correction beats naive baselines; complexity added only if
-  backtests justify it).
-- **72 h (stretch):** a downscaler learns each cell's systematic offset from
-  the synoptic-scale signal (by hour-of-day, season, weather regime) from the
-  FortyGuard archive, then applies that structure to free coarse NWP output
-  (GFS/HRRR or ECMWF). Classic statistical downscaling; validated by
-  backtesting 12–72 h predictions against held-out archive data.
-
-Training runs daily via GitHub Actions; a candidate model is **promoted only
-if it beats the incumbent in backtest** — the registry keeps inference honest.
-
-## 5. Serving
-
-**FastAPI, read-only.** It computes nothing at request time: every endpoint is
-an indexed read of what the pipelines wrote. That keeps latency flat and
-free-tier friendly.
-
-Planned surface: `/risk/{geohash6}` · `/grid?bbox&hour` · `/alerts` ·
-`/health` · `/models` (registry metadata for transparency).
-
-**Next.js web app (Vercel).** The demo surface:
-
-- Map with the risk surface rendered per cell, time scrubber for the horizon
-- Toggle: temperature-only / pollution-only / **compound** — the ten-second
-  demo is the compound layer disagreeing with both single-variable views
-- Cell drill-down: risk decomposition + hour-by-hour sparkline
-- Early-warning banner listing cells whose window opens soon
-
-## 6. Scheduling
-
-GitHub Actions is the only scheduler:
-
-| Workflow | Cadence | Job |
+| | `/v1/heatmap` | `/v1/env_params` |
 |---|---|---|
-| `feature-inference` | hourly | fetch → features → risk surface → alerts |
-| `training` | daily | retrain, backtest, promote-if-better |
-| `benchmark` | on demand | horizon-extension validation vs held-out archive |
-| `ci` | on push | lint + tests |
+| Returns | ~8,300 tiles at 100 m | one point, hourly series |
+| Cost | 4,220 credits | 2,900 credits |
+| Latency | minutes to hours | seconds |
+| Time basis | **local** | **UTC** |
+| Horizon | lags one day | through end of local day |
 
-Async FortyGuard calls (submit-and-poll) live inside pipeline steps with
-bounded polling and retry; a missed hour degrades to the previous surface
-rather than failing the site.
+Both are submit-then-poll: nothing returns data on the first call.
+
+That table encodes three traps. The endpoints **disagree about time**, so a
+naive join shifts every surface by the UTC offset — seven hours in Phoenix,
+which turns mid-afternoon into pre-dawn without erroring. The heatmap **lags a
+day**, so the forward view has to be built at anchor points rather than as a
+tile surface. And a heatmap is **billed on submission**, so every `activity_id`
+is written to disk before anything else can fail.
+
+## 3. Credit economics shape the pipeline
+
+An `env_params` call costs the same whether it covers one hour or a month, so
+`month_window()` makes the widest window the default path rather than something
+a caller must remember. That single fact is the difference between ~690 hours of
+archive and ~512,000.
+
+Three guards follow from it:
+
+- **Resumability.** Completed anchor-months are skipped; a re-run never re-buys.
+- **Pairability.** The backfill refuses to buy context for months with no EPA
+  ground truth, since EPA publishes months in arrears. A row that cannot be
+  joined is 2,900 credits spent on something the analysis will drop.
+- **Recovery.** A timed-out job is already paid for, so its `activity_id` is
+  persisted and collected free on the next run.
+
+## 4. The data layers, and how hyperlocal each really is
+
+| Layer | Source | Resolution | Honest description |
+|---|---|---|---|
+| Temperature | FortyGuard heatmap | 100 m | genuinely hyperlocal |
+| Humidity | FortyGuard env_params | anchors → IDW | regional |
+| Pollution | EPA monitors | ~20 stations → IDW | regional, measured |
+| Vulnerability | CDC SVI | census tract | tract-level |
+
+Only temperature resolves to 100 m. Pollution is spread from about twenty
+monitors by inverse-distance weighting, so the field is smooth between stations.
+Every tile therefore carries `pollution_confidence`, falling with distance to
+the nearest monitor — rendering a smooth field at 100 m without that would be
+lying with a colour ramp.
+
+`ml/common/thermo.py` recovers dry-bulb temperature by inverting Stull's
+wet-bulb formula, because `env_params` echoes back whatever temperature you sent
+and never exposes its own. It round-trips to machine precision and was built as
+a contingency when the heatmap queue looked unreliable.
+
+## 5. Analysis
+
+`ml/analysis/interaction.py` fits the heat-ozone coupling on the paired panel,
+conditioning on hour-of-day (harmonic pair), weekend, season and a seasonal
+irradiance term. It also measures compound exceedance — how often heat and
+pollution cross their thresholds together versus chance — and ships raw joint
+counts beside every lift ratio, because lift divides two small probabilities and
+becomes spectacular on thin evidence.
+
+`ml/analysis/risk_index.py` combines the axes:
+
+```
+additive = (heat + pollution) / 2
+index    = additive + λ · heat · pollution · (1 − additive)
+```
+
+Monotone in heat, pollution and λ; bounded to 0..1. The product term fires only
+when both axes are elevated, which is the situation two separate apps cannot
+warn about between them.
+
+**λ is a cited literature coefficient, not a fitted one.** We hold no mortality
+or admissions data, so the superadditive health effect comes from published
+epidemiology and is applied with a sensitivity range. The *atmospheric* coupling
+above is fitted, from Phoenix data. That boundary is the most important honesty
+line in the project.
+
+## 6. Serving
+
+Surfaces export as **columnar JSON** — parallel arrays, not an array of objects.
+At 8,300 tiles the repeated key names dominate: 1.1 MB per hour as objects
+against 546 KB columnar.
+
+The map renders on **canvas**. 8,300 tiles as DOM nodes stalls the scrubber, and
+every JS mapping library needs either a CDN or a tile key. Canvas draws the
+surface in one pass and adds no dependency that can fail at deploy time.
 
 ## 7. Decisions log
 
 | Decision | Why |
 |---|---|
-| Geohash6 as the universal key | FortyGuard's native grid; one join key everywhere beats reprojection bugs |
-| DB-mediated pipeline decoupling | Free-tier serverless; each stage is independently rerunnable and testable |
-| Cache-first API usage | Rate limits are the scarcest resource; never pay for the same cell-hour twice |
-| Read-only serving layer | Model calls at request time are slow, expensive, and unnecessary — forecasts are precomputed |
-| Promotion-gated training | A worse retrain must never silently reach production |
-| 12 h core before 72 h stretch | Solo timeline; the ambitious piece stays off the critical path |
-| One city | Depth over breadth; hyperlocal claims need dense validation, not coverage |
+| Static files, no database | Output is read-only and precomputed; a backend only adds demo-day risk |
+| Anchors are EPA monitors | The only places the heat-pollution relationship can be *measured* rather than assumed |
+| Select anchors on measured hours | Site metadata overstates coverage — six of nineteen claimed ozone sites returned nothing |
+| Widest-window API calls | Cost is per call, not per datapoint |
+| Persist every `activity_id` | Jobs bill on submission; the id is the only way to recover a paid job |
+| Canvas over a map library | No CDN, no tile key, no stall at 8,300 tiles |
+| Colour ramp stretched, bands absolute | The ramp shows structure; the bands drive advice and must mean the same thing everywhere |
+| Forward view at anchors, not tiles | The tile product lags a day |
 
-## 8. Inherited scaffolding
+## 8. What was inherited
 
-The pipeline skeleton (feature store, registry, pipeline structure, serving
-shell, workflow definitions) is proven infrastructure reused from the
-author's earlier forecasting work; every data client, model, city config, and
-document is new for Sirocco. Current `cities.json` entries are placeholders
-until Day-1 API recon fixes the city grid.
+The Next.js shell, its design language, and `ml/common/aqi.py` (US EPA AQI
+breakpoints) come from the author's earlier forecasting work. Every data client,
+pipeline, model and document here is new. The earlier build targeted London;
+FortyGuard's coverage turned out to be United States only, which is recorded in
+[API_NOTES.md](API_NOTES.md) along with how the API failed to say so.

@@ -1,141 +1,118 @@
 # Sirocco — Product Requirements
 
-*FortyGuard Hackathon '26 · solo build · sprint 18–30 Aug 2026*
+*FortyGuard Hackathon '26 · Phoenix, Arizona · solo build*
+
+Tracks: **Government & Environment** × **Model Designing** × **Data Analysis &
+Correlation**
 
 ---
 
 ## 1. Problem
 
-Heat and air pollution are tracked, forecast, and warned about **separately**,
-by different agencies, on different maps — usually as a single city-wide
-number. The health evidence says that separation is wrong three times over:
+Phoenix is the hottest major city in the United States. Our own archive recorded
+**47.8 °C (118 °F)** this summer. Maricopa County has run heat-death
+surveillance since 2006 and logged **40 deaths by July 2026**, with outdoor
+workers — construction, landscaping, delivery, agriculture — named as a primary
+at-risk group in its own reports.
 
-1. **Dose scales with heat.** Elevated temperature raises respiratory rate and
-   ventilation, so the same pollutant concentration delivers a larger inhaled
-   dose per hour of exposure.
-2. **Heat creates ozone.** Ground-level ozone forms photochemically from
-   precursors; formation accelerates with temperature and sunlight. Hot days
-   don't just coincide with bad air — they cause it.
-3. **Effects compound superadditively.** Epidemiological studies of concurrent
-   heat and ozone exposure find excess mortality beyond the sum of the
-   individual effects.
+Arizona has **no state-level outdoor heat standard**, and the federal OSHA rule
+is still phasing in. Employers schedule crews on guesswork.
 
-And the risk is **hyperlocal**. Within one city, surface temperature varies by
-several degrees between tree-lined and treeless streets, and pollution varies
-block-to-block with traffic and geometry. A city average actively hides the
-places where both are worst at once — which are, systematically, lower-income
-neighbourhoods with less shade and more traffic.
+Meanwhile heat and air pollution are tracked, forecast and warned about
+separately, by different agencies, usually as one city-wide number. That
+separation is wrong three ways:
 
-**Nobody planning an outdoor work shift, a school sports day, or a public
-health advisory can currently see the one number that matters: compound risk,
-here, in the next few hours.**
+1. **Heat manufactures pollution.** Ozone forms photochemically; formation
+   accelerates with temperature and sunlight.
+2. **Heat raises the dose.** Elevated temperature increases respiratory rate, so
+   identical concentration delivers more pollutant per hour.
+3. **The combination is superadditive.** Concurrent exposure produces excess
+   mortality beyond the sum of the separate effects.
 
-## 2. Product
+**Nobody scheduling outdoor work can see the one number that matters: compound
+risk, at this site, in the hours ahead.**
 
-**One risk surface.** A hyperlocal (~1 km grid, hourly) forecast of compound
-heat + air-quality health risk over a city, with early warning when cells are
-about to cross into high risk.
+## 2. Users
 
-For each grid cell and hour, Sirocco answers:
+| User | Need | Why they'd adopt |
+|---|---|---|
+| Outdoor employers — construction, landscaping, utilities | Which hours to schedule a shift | Duty-of-care exposure with no state standard and no tooling |
+| County / municipal public health | Where to place cooling relief | Targeting currently uses composite indices that we show don't predict exposure |
+| Sensitive residents | When their own street is worst | City averages hide the block-level answer |
 
-- **How risky?** — a compound risk index on an interpretable scale
-- **Why?** — the heat component, the pollution component, and the interaction
-- **When?** — the risky hours ahead, so plans can shift rather than cancel
-- **Who should care?** — thresholds framed for outdoor workers and
-  heat/pollution-sensitive groups
+## 3. Deliverables
 
-### Target users
+**D1 — Compound risk index.** Per tile, per hour, decomposing into heat,
+pollution, and the interaction between them. Monotone in both inputs; the
+interaction term fires only when both are elevated. *Built.*
 
-| User | Need |
+**D2 — Hyperlocal risk surface.** 8,287 tiles at 100 m across 24 hours, fusing
+FortyGuard temperature with EPA-measured pollution and census-tract
+vulnerability. *Built.*
+
+**D3 — Shift planner.** Given a site and shift length, the window with least
+compound exposure. On the demo day, moving an 8-hour shift from 08:00 to 22:00
+cuts exposure **27.6%**. *Built.*
+
+**D4 — Forward view.** Today plus the remaining local hours across 23 monitors,
+with the observed/forecast boundary drawn explicitly. *Built.*
+
+**D5 — Interaction analysis.** The heat-ozone coupling and compound exceedance,
+fitted on 125,185 paired hours. *Built.*
+
+## 4. Results
+
+| Finding | Value |
 |---|---|
-| Outdoor workers & employers | Schedule heavy work outside compound-risk peak hours |
-| Residents of low-shade, poor-air districts | Know their street's risk, not the city average |
-| Local government / public health | See which neighbourhoods to target with advisories and cooling/clean-air interventions |
+| Heat → ozone coupling, controlled | **0.77 ± 0.02 µg/m³/°C** (t=36.9, n=45,908) |
+| Same, uncontrolled | 2.20 — most of it confounding |
+| Compound exceedance above 40 °C | **5.9× median lift** across 19 monitors |
+| Night heat × households without a vehicle | r = **+0.43**, p = 0.039 |
+| Night heat × composite vulnerability index | r = +0.19, p = 0.38 — **no signal** |
 
-### Hackathon fit
+Two results are worth stating as findings rather than features.
 
-- **Government & Environment** — public-health early warning and
-  neighbourhood-level environmental-justice visibility.
-- **Model Designing** — the hyperlocal risk forecast model, including the
-  spatial-structure model that extends the horizon past 12 h.
-- **Data Analysis & Correlation** — the empirical core: quantifying the
-  heat–pollution interaction in this city's own data and validating it against
-  the published superadditivity findings.
+**The hyperlocal signal is nocturnal.** Spread across the surface is ~0.6 °C at
+midday and up to 2.78 °C after midnight. Overnight heat is what drives heat
+mortality, because it removes the body's recovery window — so the hours that
+matter most are the ones a daytime map misses. Duration is sharper still:
+FortyGuard's `persistence` layer shows blocks enduring **2.6 to 5.4 consecutive
+hours above 40 °C** on a day when instantaneous temperature varied by under 1 °C.
 
-## 3. Core deliverables
+**The standard vulnerability index predicts neither hazard.** Specific mechanisms
+do, and they point at different neighbourhoods: households without cars are
+where nights stay hot; older residents are where ozone is worst. A relief
+programme targeted by composite score would misallocate on both counts.
 
-### D1 — Compound risk index (the product's spine)
+> The equity result is exploratory — n = 20–24 monitors, uncorrected for
+> multiple comparisons, and neither association survives a strict Bonferroni
+> threshold. A direction worth confirming, not a settled result.
 
-A per-cell, per-hour index combining:
+## 5. Scope
 
-- FortyGuard hyperlocal 2 m air temperature (geohash6, ~1.2 km × 0.6 km)
-- Pollutant concentrations (ozone and PM2.5 as primaries) interpolated from
-  the city's dense sensor network onto the same grid
-- An **interaction term fitted from data**, not assumed: how historical
-  temperature and pollutant fields co-vary and compound, benchmarked against
-  published heat–ozone exposure–response relationships
+**In:** one metro, built deep. A 32 mi² demo AOI at 100 m, 24 anchor monitors
+across the wider valley, twelve months of paired archive.
 
-Design constraints: monotone in both inputs, interpretable components
-(heat / pollution / interaction reported separately), and stable under the
-sensor density actually available.
+**Out:** multi-city rollout, mobile apps, personal health profiles, indoor risk,
+accounts or auth. No database — surfaces are precomputed and read-only.
 
-### D2 — Hyperlocal 12 h forecast
+## 6. Constraints that shaped the build
 
-FortyGuard's hourly 12 h forecast consumed directly, paired with a short-term
-pollutant forecast per cell, feeding D1. This is the **complete, submittable
-product** on its own.
-
-### D3 — Early warning layer
-
-Cell-level alerts when the index is forecast to cross a risk threshold:
-which cells, when the window opens and closes, and what is driving it.
-
-### D4 (stretch) — 72 h horizon extension
-
-FortyGuard's forecast stops at 12 h. Sirocco learns the city's hyperlocal
-spatial temperature structure from the FortyGuard historical archive, then
-statistically downscales free coarse synoptic forecasts (NOAA GFS/HRRR or
-ECMWF) onto that structure — established downscaling / bias-correction
-methodology applied to their grid. This extends the product to 72 h and fills
-a visible gap in FortyGuard's own offering. **It is explicitly off the
-critical path: D1–D3 ship first.**
-
-## 4. Scope decisions
-
-- **One city, built deep.** Extra cities multiply data engineering and buy
-  nothing with judges. City chosen after API recon confirms coverage; ranked
-  preference: London (Breathe London hyperlocal AQ network — hyperlocal data
-  on *both* axes) > Abu Dhabi (certain coverage, judges' home city) > Miami >
-  Los Angeles (best heat–ozone story; coverage unconfirmed).
-- **Web map is the demo surface.** A pan/zoom risk surface with a time
-  scrubber; the ten-second visual is two single-variable maps versus the
-  compound surface disagreeing with both.
-- **No accounts required.** The forecast is public; alerting can be
-  demonstrated without a login wall.
-
-### Out of scope (this sprint)
-
-Mobile apps · multi-city rollout · personal health profiles · indoor risk ·
-non-ozone/PM secondary pollutants beyond what the sensor network provides.
-
-## 5. Success criteria
-
-1. **The interaction is real and shown.** A validated, quantified
-   heat–pollution interaction term from this city's data — the analysis a
-   judge can read and believe.
-2. **The surface is genuinely hyperlocal.** Adjacent neighbourhoods visibly
-   diverge; the demo names the streets, not the city.
-3. **End-to-end automation.** Scheduled pipelines refresh the forecast without
-   manual steps — infrastructure, not a notebook.
-4. **The demo lands in ten seconds.** One map that neither a heat app nor an
-   AQ app could draw.
-
-## 6. Risks
-
-| Risk | Mitigation |
+| Constraint | Consequence |
 |---|---|
-| FortyGuard coverage excludes preferred city | City ranked list; decision gated on Day-1 recon |
-| API rate limits too tight for a full grid | Size grid to measured limits; cache historical pulls in Postgres |
-| Historical archive too shallow for seasonal signal | Interaction fitting falls back to open reanalysis + AQ history; FortyGuard still powers the live surface |
-| 72 h extension overruns | It's D4/stretch; D1–D3 are submittable without it |
-| Solo timeline | Build freeze Fri 29 Aug; final day reserved for video + submission |
+| FortyGuard coverage is **US only**, unenforced by `env_params` | Cost a day and a city; see [API_NOTES.md](API_NOTES.md) |
+| Credits are **per call**, not per datapoint | Always request the widest window |
+| Heatmaps bill **on submission** | Persist every `activity_id` |
+| Heatmap tiles **lag one day** | Forward view is at anchors, not tiles |
+| EPA publishes **months in arrears** | Today's pollution uses FortyGuard's modelled AQI, flagged as such |
+| No health outcome data | The interaction coefficient is cited, never presented as fitted |
+
+## 7. Success criteria
+
+1. **The interaction is measured, not asserted** — from Phoenix's own data, with
+   controls, and with the uncontrolled figure shown beside it. ✅
+2. **The surface is genuinely hyperlocal** — and where it isn't, the product says
+   so, per cell. ✅
+3. **It produces a decision, not a dashboard** — a shift window a foreman can
+   act on. ✅
+4. **It deploys** — one API key, no database, static files. ✅
