@@ -88,9 +88,29 @@ export function bandFor(value: number | null) {
  * meaningfully across it. The bands remain for the *advice*, where a
  * categorical answer is what a user actually needs.
  */
-export function rampColor(value: number | null, layer: Layer): string {
+export function rampColor(
+  value: number | null,
+  layer: Layer,
+  domain?: [number, number]
+): string {
   if (value === null || Number.isNaN(value)) return "rgba(120,120,120,0.15)";
-  const v = Math.max(0, Math.min(1, value));
+
+  // Stretch the ramp across the data's own range rather than the index's full
+  // 0..1. A city-wide risk span of 0.20-0.38 occupies only the bottom third of
+  // an absolute scale, which renders every neighbourhood the same colour and
+  // hides the intra-city variation the product exists to show.
+  //
+  // The risk *bands* stay absolute — they drive the advice, where "high" has to
+  // mean the same thing everywhere. The ramp is for seeing structure, and the
+  // legend prints the range so a stretched scale is never mistaken for a
+  // dramatic one.
+  let v: number;
+  if (domain && domain[1] > domain[0]) {
+    v = (value - domain[0]) / (domain[1] - domain[0]);
+  } else {
+    v = value;
+  }
+  v = Math.max(0, Math.min(1, v));
 
   // Perceptually ordered ramps, distinct per layer so a glance at the map tells
   // you which one you are looking at.
@@ -235,4 +255,23 @@ export async function loadProfiles(date: string): Promise<Profiles> {
   const res = await fetch(`/surfaces/${stamp}_profiles.json`);
   if (!res.ok) throw new Error(`No profiles for ${date}`);
   return res.json();
+}
+
+
+/**
+ * Colour-scale domain for a layer: the 2nd to 98th percentile of its values.
+ *
+ * Percentiles rather than min/max so a couple of outlier tiles cannot flatten
+ * the rest of the surface into a single shade.
+ */
+export function layerDomain(values: (number | null)[]): [number, number] {
+  const sorted = values
+    .filter((v): v is number => v !== null && !Number.isNaN(v))
+    .sort((a, b) => a - b);
+  if (sorted.length < 2) return [0, 1];
+  const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+  const low = at(0.02);
+  const high = at(0.98);
+  // Degenerate range (a genuinely uniform hour) would divide by zero.
+  return high - low < 1e-6 ? [low - 0.05, high + 0.05] : [low, high];
 }

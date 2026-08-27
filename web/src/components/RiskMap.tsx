@@ -6,6 +6,7 @@ import {
   type Layer,
   type SurfaceHour,
   bandFor,
+  layerDomain,
   layerValues,
   rampColor,
 } from "@/lib/surface";
@@ -25,6 +26,7 @@ interface Props {
   landmarks?: { name: string; lat: number; lon: number }[];
   onSelect?: (tileIndex: number) => void;
   selected?: number | null;
+  onDomain?: (domain: [number, number]) => void;
 }
 
 interface Hover {
@@ -40,12 +42,17 @@ const PADDING = 8;
 const MAX_HEIGHT = 560;
 const MIN_HEIGHT = 320;
 
+// Tooltip footprint, used to keep the panel inside the canvas.
+const TOOLTIP_WIDTH = 240;
+const TOOLTIP_HEIGHT = 300;
+
 export default function RiskMap({
   surface,
   layer,
   landmarks = [],
   onSelect,
   selected = null,
+  onDomain,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hover, setHover] = useState<Hover | null>(null);
@@ -72,6 +79,11 @@ export default function RiskMap({
   }, [surface]);
 
   const values = useMemo(() => layerValues(surface, layer), [surface, layer]);
+  const domain = useMemo(() => layerDomain(values), [values]);
+
+  useEffect(() => {
+    onDomain?.(domain);
+  }, [domain, onDomain]);
 
   // Keep the canvas matched to its container, and to the device pixel ratio so
   // tiles stay crisp on retina displays instead of blurring.
@@ -156,7 +168,7 @@ export default function RiskMap({
 
     for (let i = 0; i < count; i++) {
       const { x, y } = project(surface.lat[i], surface.lon[i]);
-      ctx.fillStyle = rampColor(values[i], layer);
+      ctx.fillStyle = rampColor(values[i], layer, domain);
       ctx.fillRect(x - tileW / 2, y - tileH / 2, tileW, tileH);
     }
 
@@ -196,7 +208,7 @@ export default function RiskMap({
       ctx.lineWidth = 2;
       ctx.strokeRect(x - markW / 2 - 1, y - markH / 2 - 1, markW + 2, markH + 2);
     }
-  }, [surface, values, layer, size, project, bounds, landmarks, hover, selected]);
+  }, [surface, values, domain, layer, size, project, bounds, landmarks, hover, selected]);
 
   function onMove(event: React.MouseEvent<HTMLCanvasElement>) {
     const canvas = canvasRef.current;
@@ -223,24 +235,38 @@ export default function RiskMap({
   const detail = hover ? tileDetail(surface, hover.index) : null;
 
   return (
-    <div className="relative w-full">
-      <canvas
-        ref={canvasRef}
-        onMouseMove={onMove}
-        onClick={() => hover && onSelect?.(hover.index)}
-        onMouseLeave={() => setHover(null)}
-        style={{ width: size.width, height: size.height }}
-        className="mx-auto block cursor-crosshair rounded-lg bg-neutral-900"
-      />
+    // Two nested wrappers on purpose. The outer one centres; the inner one is
+    // exactly the canvas's width and is the positioning context for the
+    // tooltip. Anchoring the tooltip to a full-width parent while the canvas
+    // sits centred inside it offsets every reading by the leftover margin, so
+    // the panel drifts away from the cursor it is describing.
+    <div className="flex w-full justify-center">
+      <div className="relative" style={{ width: size.width }}>
+        <canvas
+          ref={canvasRef}
+          onMouseMove={onMove}
+          onClick={() => hover && onSelect?.(hover.index)}
+          onMouseLeave={() => setHover(null)}
+          style={{ width: size.width, height: size.height }}
+          className="block cursor-crosshair rounded-lg bg-neutral-900"
+        />
 
       {hover && detail && (
-        <div
-          className="pointer-events-none absolute z-10 w-60 rounded-lg border border-white/15 bg-neutral-900/95 p-3 text-xs text-white shadow-xl backdrop-blur"
-          style={{
-            left: Math.min(hover.x + 14, size.width - 250),
-            top: Math.max(8, hover.y - 130),
-          }}
-        >
+          <div
+            className="pointer-events-none absolute z-10 w-60 rounded-lg border border-white/15 bg-neutral-900/95 p-3 text-xs text-white shadow-xl backdrop-blur"
+            style={{
+              // Flip to the cursor's left near the right edge rather than
+              // clamping, which would park the panel over the map.
+              left:
+                hover.x + 14 + TOOLTIP_WIDTH > size.width
+                  ? Math.max(4, hover.x - TOOLTIP_WIDTH - 14)
+                  : hover.x + 14,
+              top: Math.min(
+                Math.max(4, hover.y - TOOLTIP_HEIGHT / 2),
+                Math.max(4, size.height - TOOLTIP_HEIGHT)
+              ),
+            }}
+          >
           <div className="mb-2 flex items-center justify-between">
             <span
               className="rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
@@ -271,9 +297,10 @@ export default function RiskMap({
               <Row label="No vehicle" value={`${fmt(detail.noVehicle, 1)}%`} />
             </>
           )}
-          <p className="mt-2 leading-snug text-white/60">{detail.band.advice}</p>
-        </div>
-      )}
+            <p className="mt-2 leading-snug text-white/60">{detail.band.advice}</p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -42,6 +42,7 @@ export default function RiskExplorer() {
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [selectedTile, setSelectedTile] = useState<number | null>(null);
+  const [domain, setDomain] = useState<[number, number] | null>(null);
 
   // Hours already fetched. The scrubber is meant to feel instant, and refetching
   // ~600 KB on every drag would make it anything but.
@@ -159,6 +160,7 @@ export default function RiskExplorer() {
             landmarks={LANDMARKS}
             selected={selectedTile}
             onSelect={setSelectedTile}
+            onDomain={setDomain}
           />
         ) : (
           <div className="flex h-[420px] items-center justify-center text-sm text-black/50 dark:text-white/50">
@@ -224,6 +226,11 @@ export default function RiskExplorer() {
             {band.name}
           </span>
         ))}
+        {domain && (
+          <span className="rounded bg-black/[0.04] px-2 py-0.5 font-mono text-[11px] dark:bg-white/[0.06]">
+            colour scale {domain[0].toFixed(3)} – {domain[1].toFixed(3)}
+          </span>
+        )}
         <span className="ml-auto text-black/45 dark:text-white/45">
           Hover for a cell&rsquo;s decomposition · click to plan a shift there
         </span>
