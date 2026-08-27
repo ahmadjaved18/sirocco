@@ -1,4 +1,4 @@
-"""Quantify the heat-pollution interaction in London's own data.
+"""Quantify the heat-pollution interaction in Phoenix's own data.
 
 This module is the empirical spine of the project. Sirocco's product claim is
 that heat and air pollution are one compound risk rather than two independent
@@ -32,9 +32,11 @@ Confounding, handled rather than ignored
 Temperature and ozone share drivers: sunny anticyclonic weather raises both,
 and traffic follows a daily and weekly cycle that also tracks temperature. A
 naive O3-on-temperature regression absorbs all of it and overstates the
-coupling. The fits below therefore condition on solar irradiance, hour of day,
-weekend/weekday, season and site, so the reported `dO3/dT` is the association
-that survives those controls — not the raw correlation.
+coupling. The fits below therefore condition on hour of day (as a harmonic
+pair), weekend/weekday, season, and a seasonal irradiance term, so the reported
+`dO3/dT` is the association that survives those controls — not the raw
+correlation. On the Phoenix panel that distinction is large: uncontrolled the
+slope reads 2.20 ug/m3/C, and controlled it is 0.77.
 """
 from __future__ import annotations
 
@@ -43,17 +45,33 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
-# Below this irradiance the photochemistry is effectively off, so daylight
-# hours are fitted separately. Pooling night hours dilutes the coupling toward
-# zero and understates a real daytime effect.
-DAYLIGHT_GHI = 20.0
+# Photochemically active hours, in LOCAL time.
+#
+# An earlier version filtered on `solar_ghi > 20`, which silently did nothing:
+# FortyGuard returns solar irradiance as a single clear-sky value per API call,
+# not an hourly series, so it is constant across a whole site-month and every
+# row passes the threshold. Night hours were being pooled into what was labelled
+# "daylight only", diluting the coupling toward zero.
+#
+# Local hours are used instead. Ozone production needs sunlight and lags it, so
+# the window runs from mid-morning to early evening rather than sunrise to
+# sunset. `solar_ghi` is retained as a control but is honestly a *seasonal*
+# proxy, not a solar one.
+DAYLIGHT_START_LOCAL = 9
+DAYLIGHT_END_LOCAL = 18
 
-# Thresholds for compound exceedance. Deliberately conservative and stated
-# openly so a reader can re-run with their own.
-#   - Heat: UK Heat-Health Alert territory for London is ~28 C daytime.
+# Thresholds for compound exceedance. Stated openly so a reader can re-run with
+# their own.
+#
+#   - Heat: 40 C (104 F) is NWS Heat Advisory territory for the Phoenix metro.
+#     This is *city-calibrated on purpose*. An earlier value of 28 C carried over
+#     from a London build, where it is a genuine heat-health alert level; in
+#     Phoenix 28 C is an ordinary spring afternoon and flagged ~30% of all hours
+#     as "hot", which makes a compound-exceedance statistic meaningless. A heat
+#     threshold that does not reflect local acclimatisation measures nothing.
 #   - Ozone: WHO 2021 guideline peak-season 8-hour mean is 100 ug/m3.
 #   - PM2.5: WHO 2021 24-hour guideline is 15 ug/m3.
-HEAT_THRESHOLD_C = 28.0
+HEAT_THRESHOLD_C = 40.0
 OZONE_THRESHOLD = 100.0
 PM25_THRESHOLD = 15.0
 
@@ -123,9 +141,13 @@ def _build_design(frame: pd.DataFrame, controls: bool) -> tuple[np.ndarray, list
     if not controls:
         return np.column_stack(columns), names
 
+    # Retained, but note what it actually is: a clear-sky value constant across
+    # each site-month, so it behaves as a smooth seasonal term rather than an
+    # hourly solar control. The hour harmonics and season dummies below do the
+    # real work of separating time-of-day and time-of-year from temperature.
     if "solar_ghi" in frame:
         columns.append(frame["solar_ghi"].to_numpy())
-        names.append("solar_ghi")
+        names.append("solar_ghi_seasonal")
 
     # Hour-of-day as a harmonic pair rather than 23 dummies: the diurnal cycle
     # is smooth, and two terms spend far fewer degrees of freedom.
@@ -163,8 +185,10 @@ def fit_heat_ozone(
         return None
 
     frame = panel.dropna(subset=["temp_c", "o3_obs"]).copy()
-    if daylight_only and "solar_ghi" in frame:
-        frame = frame[frame["solar_ghi"] > DAYLIGHT_GHI]
+    if daylight_only and "local_hour" in frame:
+        frame = frame[
+            frame["local_hour"].between(DAYLIGHT_START_LOCAL, DAYLIGHT_END_LOCAL)
+        ]
 
     if len(frame) < MIN_ROWS_FOR_FIT:
         return None
@@ -181,7 +205,11 @@ def fit_heat_ozone(
         slope_se=float(errors[temp_index]),
         r2=r2,
         controls=[n for n in names if n not in ("intercept", "temp_c")],
-        note="daylight hours only" if daylight_only else "all hours",
+        note=(
+            f"local {DAYLIGHT_START_LOCAL:02d}:00-{DAYLIGHT_END_LOCAL:02d}:00"
+            if daylight_only
+            else "all hours"
+        ),
     )
 
 

@@ -41,3 +41,8 @@ Thumbs.db
 
 # --- Local project instructions (not part of the public repo) ---
 CLAUDE.md
+
+# --- Generated risk surfaces (rebuild: python -m ml.pipelines.risk_surface) ---
+# 15 MB of derived JSON. Regenerated from cached tiles + EPA data in ~2 min,
+# so it does not belong in git history.
+web/public/surfaces/
