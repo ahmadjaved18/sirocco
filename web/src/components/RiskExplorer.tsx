@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import RiskMap from "@/components/RiskMap";
+import ShiftPlanner from "@/components/ShiftPlanner";
 import {
   type Layer,
   type Manifest,
@@ -40,6 +41,7 @@ export default function RiskExplorer() {
   const [surface, setSurface] = useState<SurfaceHour | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [selectedTile, setSelectedTile] = useState<number | null>(null);
 
   // Hours already fetched. The scrubber is meant to feel instant, and refetching
   // ~600 KB on every drag would make it anything but.
@@ -151,7 +153,13 @@ export default function RiskExplorer() {
 
       <div className="overflow-hidden rounded-xl border border-black/10 dark:border-white/10">
         {surface ? (
-          <RiskMap surface={surface} layer={layer} landmarks={LANDMARKS} />
+          <RiskMap
+            surface={surface}
+            layer={layer}
+            landmarks={LANDMARKS}
+            selected={selectedTile}
+            onSelect={setSelectedTile}
+          />
         ) : (
           <div className="flex h-[420px] items-center justify-center text-sm text-black/50 dark:text-white/50">
             Loading surface…
@@ -217,9 +225,15 @@ export default function RiskExplorer() {
           </span>
         ))}
         <span className="ml-auto text-black/45 dark:text-white/45">
-          Hover any cell for its decomposition
+          Hover for a cell&rsquo;s decomposition · click to plan a shift there
         </span>
       </div>
+
+      <ShiftPlanner
+        date={DEMO_DATE}
+        selectedTile={selectedTile}
+        onClearSelection={() => setSelectedTile(null)}
+      />
     </div>
   );
 }

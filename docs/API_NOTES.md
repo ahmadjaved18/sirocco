@@ -292,6 +292,55 @@ same exposure. These are free extra layers on the same endpoint.
 
 ---
 
+## The `persistence` layer is the most useful thing here
+
+`analytic_type: "persistence"` returns, per tile, the **longest unbroken run of
+hours above `threshold`**, in hours. Measured over the central-Phoenix AOI on
+2026-08-24 with `threshold: 40`:
+
+```
+min 2.64 h    max 5.38 h    mean 4.60 h    units: "hour"    n_cells: 8287
+```
+
+Some blocks endure **5.4 consecutive hours above 40 °C while others get 2.6** —
+a 2× difference in continuous exposure, on a day when instantaneous temperature
+varied across the same tiles by well under 1 °C.
+
+That matters more than it first looks. The `tcm` temperature snapshot is nearly
+flat across a metro at any given hour, which makes a hyperlocal claim built on
+it hard to defend. **Duration is where the hyperlocal signal actually lives**,
+and duration is what heat-health outcomes track — a brief spike and a five-hour
+plateau are not the same exposure.
+
+`exceedance` (total hours above threshold, not necessarily consecutive) behaves
+the same way. Both take `threshold` (default 30 °C) and `direction`
+(`above`/`below`), and both cost the same 4,220 credits as a plain snapshot.
+
+Note the response shape differs: `stats_data` carries `analytic_type`, `units`,
+`min`/`max`/`mean` and `n_cells` rather than the `temperature_stats` block, and
+each feature's property is `value` rather than `average_temperature`.
+
+## Heatmap data lags one day
+
+Requests for **today** return `Completed` with **zero features**. Yesterday and
+earlier return a full surface. Measured:
+
+| Requested date | Features |
+|---|---|
+| today (2026-08-27) | **0** |
+| 2026-08-26 | 8,287 |
+| 2026-08-25 | 8,287 |
+| 2026-08-24 | 8,287 |
+
+The docs advertise forecasting to `now + 12 hours`, and a forecast request is
+*accepted* — it returns an `activity_id` and completes normally — it simply
+yields an empty surface. So the advertised forward horizon is not usable through
+this endpoint at present, and "today" is not either.
+
+Plan around it: the freshest usable surface is **yesterday**. An empty result is
+indistinguishable from an out-of-coverage region, so always check feature count
+rather than trusting `Completed`.
+
 ## Archive window
 
 **2019-01-01 through 12 hours past the current time.** Outside that range the

@@ -154,3 +154,85 @@ export async function loadManifest(date: string): Promise<Manifest> {
   if (!res.ok) throw new Error(`No manifest for ${date}`);
   return res.json();
 }
+
+/* ------------------------------------------------------------------ */
+/* Shift planning                                                      */
+/* ------------------------------------------------------------------ */
+
+export interface ShiftPlan {
+  shift_hours: number;
+  best_start: number;
+  best_end: number;
+  best_mean_risk: number | null;
+  best_peak_risk: number | null;
+  worst_start: number;
+  worst_mean_risk: number | null;
+  reduction_pct: number | null;
+}
+
+export interface Profiles {
+  date: string;
+  timezone: string;
+  n_tiles: number;
+  hours: number[];
+  lat: number[];
+  lon: number[];
+  /** Flattened tile-major: tile i occupies [i*24, i*24+24). */
+  risk: (number | null)[];
+  temp: (number | null)[];
+  citywide_hourly: (number | null)[];
+  citywide_plans: Record<string, ShiftPlan>;
+  plans: Record<
+    string,
+    {
+      best_start: number[];
+      best_mean_risk: (number | null)[];
+      reduction_pct: (number | null)[];
+    }
+  >;
+}
+
+export const SHIFT_LENGTHS = [4, 6, 8] as const;
+
+/** The 24-hour series for one tile, sliced out of the flattened array. */
+export function tileSeries(
+  profiles: Profiles,
+  index: number,
+  field: "risk" | "temp" = "risk"
+): (number | null)[] {
+  const start = index * 24;
+  return profiles[field].slice(start, start + 24);
+}
+
+/**
+ * Lowest-mean-exposure window, computed client-side so the recommendation
+ * updates the instant a different shift length is chosen.
+ *
+ * Wraps past midnight deliberately: Phoenix's hyperlocal heat signal is
+ * nocturnal, so for many cells the genuinely safest window starts in the
+ * evening. Refusing to wrap would hide the answer the data supports.
+ */
+export function bestWindow(
+  series: (number | null)[],
+  length: number
+): { start: number; mean: number; peak: number } | null {
+  const doubled = [...series, ...series];
+  let best: { start: number; mean: number; peak: number } | null = null;
+
+  for (let start = 0; start < 24; start++) {
+    const window = doubled.slice(start, start + length).filter((v): v is number => v !== null);
+    if (!window.length) continue;
+    const mean = window.reduce((a, b) => a + b, 0) / window.length;
+    if (!best || mean < best.mean) {
+      best = { start, mean, peak: Math.max(...window) };
+    }
+  }
+  return best;
+}
+
+export async function loadProfiles(date: string): Promise<Profiles> {
+  const stamp = date.replace(/-/g, "");
+  const res = await fetch(`/surfaces/${stamp}_profiles.json`);
+  if (!res.ok) throw new Error(`No profiles for ${date}`);
+  return res.json();
+}

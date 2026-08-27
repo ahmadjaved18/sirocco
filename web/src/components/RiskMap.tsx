@@ -23,6 +23,8 @@ interface Props {
   surface: SurfaceHour;
   layer: Layer;
   landmarks?: { name: string; lat: number; lon: number }[];
+  onSelect?: (tileIndex: number) => void;
+  selected?: number | null;
 }
 
 interface Hover {
@@ -33,7 +35,13 @@ interface Hover {
 
 const PADDING = 8;
 
-export default function RiskMap({ surface, layer, landmarks = [] }: Props) {
+export default function RiskMap({
+  surface,
+  layer,
+  landmarks = [],
+  onSelect,
+  selected = null,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hover, setHover] = useState<Hover | null>(null);
   const [size, setSize] = useState({ width: 800, height: 560 });
@@ -136,6 +144,14 @@ export default function RiskMap({ surface, layer, landmarks = [] }: Props) {
       ctx.fillText(mark.name, x + 7, y + 4);
     }
 
+    // The pinned selection, drawn beneath the hover so both stay readable.
+    if (selected !== null && selected >= 0 && selected < surface.lat.length) {
+      const { x, y } = project(surface.lat[selected], surface.lon[selected]);
+      ctx.strokeStyle = "#f97316";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(x - tileW / 2 - 2, y - tileH / 2 - 2, tileW + 4, tileH + 4);
+    }
+
     // Highlight the hovered cell.
     if (hover) {
       const { x, y } = project(surface.lat[hover.index], surface.lon[hover.index]);
@@ -143,7 +159,7 @@ export default function RiskMap({ surface, layer, landmarks = [] }: Props) {
       ctx.lineWidth = 2;
       ctx.strokeRect(x - tileW / 2 - 1, y - tileH / 2 - 1, tileW + 2, tileH + 2);
     }
-  }, [surface, values, layer, size, project, bounds, landmarks, hover]);
+  }, [surface, values, layer, size, project, bounds, landmarks, hover, selected]);
 
   function onMove(event: React.MouseEvent<HTMLCanvasElement>) {
     const canvas = canvasRef.current;
@@ -174,6 +190,7 @@ export default function RiskMap({ surface, layer, landmarks = [] }: Props) {
       <canvas
         ref={canvasRef}
         onMouseMove={onMove}
+        onClick={() => hover && onSelect?.(hover.index)}
         onMouseLeave={() => setHover(null)}
         className="w-full cursor-crosshair rounded-lg bg-neutral-900"
       />
