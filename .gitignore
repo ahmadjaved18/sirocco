@@ -42,7 +42,9 @@ Thumbs.db
 # --- Local project instructions (not part of the public repo) ---
 CLAUDE.md
 
-# --- Generated risk surfaces (rebuild: python -m ml.pipelines.risk_surface) ---
-# 15 MB of derived JSON. Regenerated from cached tiles + EPA data in ~2 min,
-# so it does not belong in git history.
-web/public/surfaces/
+# --- Generated risk surfaces ---
+# These ARE committed, deliberately. They are derived data, but regenerating
+# them needs the FortyGuard archive, a paid API key and ~2 hours of heatmap
+# jobs — none of which a Vercel build can do. Untracked, a deploy builds
+# cleanly and then serves a page stuck on "Loading surface...".
+# ~18 MB total, largest file 2.5 MB.

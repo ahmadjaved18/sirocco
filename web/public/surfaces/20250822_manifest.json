@@ -1,0 +1,260 @@
+{
+ "date": "2025-08-22",
+ "timezone": "America/Phoenix",
+ "hours": [
+  {
+   "local_hour": 0,
+   "n_tiles": 8287,
+   "temp_mean": 33.56,
+   "risk_mean": 0.443,
+   "risk_max": 0.566,
+   "bands": {
+    "high": 6228,
+    "moderate": 2059
+   }
+  },
+  {
+   "local_hour": 1,
+   "n_tiles": 8287,
+   "temp_mean": 34.2,
+   "risk_mean": 0.407,
+   "risk_max": 0.519,
+   "bands": {
+    "high": 4915,
+    "moderate": 3372
+   }
+  },
+  {
+   "local_hour": 2,
+   "n_tiles": 8287,
+   "temp_mean": 34.25,
+   "risk_mean": 0.267,
+   "risk_max": 0.381,
+   "bands": {
+    "moderate": 8268,
+    "low": 19
+   }
+  },
+  {
+   "local_hour": 3,
+   "n_tiles": 8287,
+   "temp_mean": 33.36,
+   "risk_mean": 0.218,
+   "risk_max": 0.291,
+   "bands": {
+    "moderate": 7134,
+    "low": 1153
+   }
+  },
+  {
+   "local_hour": 4,
+   "n_tiles": 8287,
+   "temp_mean": 34.69,
+   "risk_mean": 0.273,
+   "risk_max": 0.313,
+   "bands": {
+    "moderate": 8287
+   }
+  },
+  {
+   "local_hour": 5,
+   "n_tiles": 8287,
+   "temp_mean": 34.82,
+   "risk_mean": 0.27,
+   "risk_max": 0.301,
+   "bands": {
+    "moderate": 8287
+   }
+  },
+  {
+   "local_hour": 6,
+   "n_tiles": 8287,
+   "temp_mean": 34.36,
+   "risk_mean": 0.354,
+   "risk_max": 0.387,
+   "bands": {
+    "moderate": 8287
+   }
+  },
+  {
+   "local_hour": 7,
+   "n_tiles": 8287,
+   "temp_mean": 35.38,
+   "risk_mean": 0.398,
+   "risk_max": 0.434,
+   "bands": {
+    "moderate": 5182,
+    "high": 3105
+   }
+  },
+  {
+   "local_hour": 8,
+   "n_tiles": 8287,
+   "temp_mean": 36.64,
+   "risk_mean": 0.413,
+   "risk_max": 0.451,
+   "bands": {
+    "high": 6946,
+    "moderate": 1341
+   }
+  },
+  {
+   "local_hour": 9,
+   "n_tiles": 8287,
+   "temp_mean": 38.3,
+   "risk_mean": 0.471,
+   "risk_max": 0.502,
+   "bands": {
+    "high": 8287
+   }
+  },
+  {
+   "local_hour": 10,
+   "n_tiles": 8287,
+   "temp_mean": 38.98,
+   "risk_mean": 0.474,
+   "risk_max": 0.486,
+   "bands": {
+    "high": 8287
+   }
+  },
+  {
+   "local_hour": 11,
+   "n_tiles": 8287,
+   "temp_mean": 39.77,
+   "risk_mean": 0.469,
+   "risk_max": 0.505,
+   "bands": {
+    "high": 8287
+   }
+  },
+  {
+   "local_hour": 12,
+   "n_tiles": 8287,
+   "temp_mean": 40.36,
+   "risk_mean": 0.436,
+   "risk_max": 0.474,
+   "bands": {
+    "high": 8287
+   }
+  },
+  {
+   "local_hour": 13,
+   "n_tiles": 8287,
+   "temp_mean": 40.94,
+   "risk_mean": 0.42,
+   "risk_max": 0.449,
+   "bands": {
+    "high": 8281,
+    "moderate": 6
+   }
+  },
+  {
+   "local_hour": 14,
+   "n_tiles": 8287,
+   "temp_mean": 40.94,
+   "risk_mean": 0.408,
+   "risk_max": 0.437,
+   "bands": {
+    "high": 6031,
+    "moderate": 2256
+   }
+  },
+  {
+   "local_hour": 15,
+   "n_tiles": 8287,
+   "temp_mean": 41.37,
+   "risk_mean": 0.408,
+   "risk_max": 0.441,
+   "bands": {
+    "high": 6213,
+    "moderate": 2074
+   }
+  },
+  {
+   "local_hour": 16,
+   "n_tiles": 8287,
+   "temp_mean": 41.43,
+   "risk_mean": 0.405,
+   "risk_max": 0.428,
+   "bands": {
+    "high": 5056,
+    "moderate": 3231
+   }
+  },
+  {
+   "local_hour": 17,
+   "n_tiles": 8287,
+   "temp_mean": 41.3,
+   "risk_mean": 0.413,
+   "risk_max": 0.428,
+   "bands": {
+    "high": 7967,
+    "moderate": 320
+   }
+  },
+  {
+   "local_hour": 18,
+   "n_tiles": 8287,
+   "temp_mean": 40.91,
+   "risk_mean": 0.395,
+   "risk_max": 0.407,
+   "bands": {
+    "moderate": 6708,
+    "high": 1579
+   }
+  },
+  {
+   "local_hour": 19,
+   "n_tiles": 8287,
+   "temp_mean": 40.82,
+   "risk_mean": 0.394,
+   "risk_max": 0.42,
+   "bands": {
+    "moderate": 6541,
+    "high": 1746
+   }
+  },
+  {
+   "local_hour": 20,
+   "n_tiles": 8287,
+   "temp_mean": 40.43,
+   "risk_mean": 0.372,
+   "risk_max": 0.428,
+   "bands": {
+    "moderate": 6787,
+    "high": 1500
+   }
+  },
+  {
+   "local_hour": 21,
+   "n_tiles": 8287,
+   "temp_mean": 39.37,
+   "risk_mean": 0.332,
+   "risk_max": 0.347,
+   "bands": {
+    "moderate": 8287
+   }
+  },
+  {
+   "local_hour": 22,
+   "n_tiles": 8287,
+   "temp_mean": 38.82,
+   "risk_mean": 0.35,
+   "risk_max": 0.374,
+   "bands": {
+    "moderate": 8287
+   }
+  },
+  {
+   "local_hour": 23,
+   "n_tiles": 8287,
+   "temp_mean": 38.21,
+   "risk_mean": 0.307,
+   "risk_max": 0.322,
+   "bands": {
+    "moderate": 8287
+   }
+  }
+ ]
+}
