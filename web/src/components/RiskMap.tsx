@@ -35,6 +35,11 @@ interface Hover {
 
 const PADDING = 8;
 
+// Height budget for the surface. Tall enough to read a 100 m grid, short enough
+// to sit alongside the controls without scrolling.
+const MAX_HEIGHT = 560;
+const MIN_HEIGHT = 320;
+
 export default function RiskMap({
   surface,
   layer,
@@ -70,16 +75,24 @@ export default function RiskMap({
 
   // Keep the canvas matched to its container, and to the device pixel ratio so
   // tiles stay crisp on retina displays instead of blurring.
+  //
+  // Height is capped as well as derived. The AOI is ~10 km tall by ~8.3 km wide
+  // — longitude degrees shorten at 33°N — so a faithful aspect ratio on a full-
+  // width container produces a canvas about 1,370 px tall. Geometrically right,
+  // useless to look at. Fitting to the height budget instead and letting the
+  // width follow keeps the whole surface in one view without distorting it.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas?.parentElement) return;
     const observer = new ResizeObserver(([entry]) => {
-      const { width } = entry.contentRect;
+      const available = entry.contentRect.width;
       const aspect =
         (bounds.maxLat - bounds.minLat) /
         ((bounds.maxLon - bounds.minLon) *
           Math.cos((((bounds.maxLat + bounds.minLat) / 2) * Math.PI) / 180));
-      setSize({ width, height: Math.max(320, width * aspect) });
+
+      const width = Math.min(available, MAX_HEIGHT / aspect);
+      setSize({ width, height: Math.max(MIN_HEIGHT, width * aspect) });
     });
     observer.observe(canvas.parentElement);
     return () => observer.disconnect();
@@ -111,20 +124,40 @@ export default function RiskMap({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size.width, size.height);
 
-    // Tile footprint in pixels. Derived from the grid's own spacing rather than
-    // hardcoded, so the surface stays gapless at any canvas size.
+    // Tile footprint in pixels, derived from the tile *count* and the AOI's
+    // aspect ratio.
+    //
+    // An earlier version measured the spacing between sorted unique
+    // coordinates. That fails badly here: FortyGuard's tiles are not a clean
+    // lattice — 8,287 tiles carry 7,807 distinct latitudes — so the smallest
+    // gap between neighbouring values is the JSON rounding precision (1e-5°),
+    // not the tile pitch. It computed ~9,000 columns instead of ~83 and clamped
+    // every tile to the 1.5 px floor, drawing the surface as sparse dots.
+    //
+    // Counting is robust to that irregularity: n tiles spread over a box of
+    // known shape gives the grid dimensions directly, whatever the individual
+    // centroids do.
     const w = size.width - PADDING * 2;
-    const cols = Math.round(
-      (bounds.maxLon - bounds.minLon) /
-        Math.max(1e-9, medianStep(surface.lon))
-    );
-    const tileW = Math.max(1.5, w / Math.max(1, cols));
-    const tileH = tileW;
+    const h = size.height - PADDING * 2;
 
-    for (let i = 0; i < surface.lat.length; i++) {
+    const midLatRad = (((bounds.maxLat + bounds.minLat) / 2) * Math.PI) / 180;
+    const lonMeters = (bounds.maxLon - bounds.minLon) * Math.cos(midLatRad);
+    const latMeters = bounds.maxLat - bounds.minLat;
+    const aspect = latMeters > 0 ? lonMeters / latMeters : 1;
+
+    const count = surface.lat.length;
+    const cols = Math.max(1, Math.round(Math.sqrt(count * aspect)));
+    const rows = Math.max(1, Math.round(count / cols));
+
+    // The +1 overdraw closes the hairline seams that appear when tile centres
+    // do not land on exact pixel boundaries.
+    const tileW = w / cols + 1;
+    const tileH = h / rows + 1;
+
+    for (let i = 0; i < count; i++) {
       const { x, y } = project(surface.lat[i], surface.lon[i]);
       ctx.fillStyle = rampColor(values[i], layer);
-      ctx.fillRect(x - tileW / 2, y - tileH / 2, tileW + 0.5, tileH + 0.5);
+      ctx.fillRect(x - tileW / 2, y - tileH / 2, tileW, tileH);
     }
 
     // Landmarks last, so they sit above the surface.
@@ -144,12 +177,16 @@ export default function RiskMap({
       ctx.fillText(mark.name, x + 7, y + 4);
     }
 
+    // Outlines are drawn a little larger than a tile so they read at this size.
+    const markW = Math.max(tileW, 6);
+    const markH = Math.max(tileH, 6);
+
     // The pinned selection, drawn beneath the hover so both stay readable.
     if (selected !== null && selected >= 0 && selected < surface.lat.length) {
       const { x, y } = project(surface.lat[selected], surface.lon[selected]);
       ctx.strokeStyle = "#f97316";
       ctx.lineWidth = 2.5;
-      ctx.strokeRect(x - tileW / 2 - 2, y - tileH / 2 - 2, tileW + 4, tileH + 4);
+      ctx.strokeRect(x - markW / 2 - 2, y - markH / 2 - 2, markW + 4, markH + 4);
     }
 
     // Highlight the hovered cell.
@@ -157,7 +194,7 @@ export default function RiskMap({
       const { x, y } = project(surface.lat[hover.index], surface.lon[hover.index]);
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 2;
-      ctx.strokeRect(x - tileW / 2 - 1, y - tileH / 2 - 1, tileW + 2, tileH + 2);
+      ctx.strokeRect(x - markW / 2 - 1, y - markH / 2 - 1, markW + 2, markH + 2);
     }
   }, [surface, values, layer, size, project, bounds, landmarks, hover, selected]);
 
@@ -192,7 +229,8 @@ export default function RiskMap({
         onMouseMove={onMove}
         onClick={() => hover && onSelect?.(hover.index)}
         onMouseLeave={() => setHover(null)}
-        className="w-full cursor-crosshair rounded-lg bg-neutral-900"
+        style={{ width: size.width, height: size.height }}
+        className="mx-auto block cursor-crosshair rounded-lg bg-neutral-900"
       />
 
       {hover && detail && (
@@ -285,14 +323,3 @@ function tileDetail(surface: SurfaceHour, i: number) {
   };
 }
 
-/** Median spacing between distinct sorted coordinates — the tile pitch. */
-function medianStep(values: number[]): number {
-  const unique = Array.from(new Set(values.map((v) => Math.round(v * 1e5)))).sort(
-    (a, b) => a - b
-  );
-  if (unique.length < 2) return 1e-3;
-  const steps: number[] = [];
-  for (let i = 1; i < unique.length; i++) steps.push((unique[i] - unique[i - 1]) / 1e5);
-  steps.sort((a, b) => a - b);
-  return steps[Math.floor(steps.length / 2)] || 1e-3;
-}
