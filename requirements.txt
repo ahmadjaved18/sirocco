@@ -6,6 +6,8 @@ python-dotenv>=1.0
 # NOTE: pandas is pinned to 2.2.3 on purpose — this machine's Windows Smart App
 # Control blocks the newest pandas 3.x binaries by reputation. 2.2.3 is trusted.
 pandas==2.2.3
+pyarrow>=15          # parquet files written and read by the pipelines
+shapely>=2.0         # geometry for the vulnerability join
 psycopg2-binary>=2.9
 sqlalchemy>=2.0
 
